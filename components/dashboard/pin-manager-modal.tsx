@@ -145,7 +145,7 @@ export function PinManagerModal({
             <div className="animate-in fade-in slide-in-from-top-1 space-y-2 duration-200">
               <label className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Режим пина</label>
               <select 
-                className="flex h-11 w-full rounded-xl border border-input bg-background/65 px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="select-chevron flex h-11 w-full rounded-xl border border-input bg-background/65 py-1 pl-3 pr-9 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 value={mode}
                 onChange={e => setMode(e.target.value as any)}
                 disabled={isSending}

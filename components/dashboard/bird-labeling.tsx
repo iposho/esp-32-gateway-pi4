@@ -356,7 +356,7 @@ function LabelCard({
                 setOther(false);
                 void onLabel(item, true, v === SPECIES_UNKNOWN ? null : v);
               }}
-              className="h-8 w-full rounded-lg border border-border bg-background px-2 text-sm"
+              className="select-chevron h-8 w-full rounded-lg border border-border bg-background pl-2 pr-7 text-sm"
               aria-label="Вид птицы"
             >
               <option value={SPECIES_UNKNOWN}>Вид неясен</option>
@@ -504,7 +504,7 @@ function EvalPanel({ labeled }: { labeled: number }) {
           <select
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
-            className="h-8 rounded-lg border border-border bg-background px-2 text-sm"
+            className="select-chevron h-8 rounded-lg border border-border bg-background pl-2 pr-7 text-sm"
             aria-label="Сколько снимков"
           >
             {EVAL_LIMITS.map((n) => (

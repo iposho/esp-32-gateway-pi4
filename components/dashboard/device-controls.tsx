@@ -275,7 +275,7 @@ export function DeviceControls({
 
         if (cmd.type === "select") {
           const currentVal = getSelectState(payload, cmd.action);
-          const rawVal = p?.desired !== undefined ? p.desired : currentVal;
+          const rawVal = p?.desired === undefined ? currentVal : p.desired;
           const shownVal = typeof rawVal === "boolean" ? undefined : rawVal;
           const currentVol = getRangeState(payload, "sound_volume") ?? 80;
           return (
@@ -572,7 +572,7 @@ function SelectRow({
   onPlayDevice?: (sig: number | string) => void;
 }) {
   const options = cmd.options ?? [];
-  const currentStr = value !== undefined ? String(value) : "";
+  const currentStr = value === undefined ? "" : String(value);
   const [playingBrowser, setPlayingBrowser] = useState(false);
 
   function handlePlayBrowser() {
@@ -596,7 +596,7 @@ function SelectRow({
             onChange(matched ? matched.value : raw);
           }}
           aria-label={cmd.title}
-          className="h-9 rounded-md border border-input bg-background px-2.5 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="select-chevron h-9 rounded-md border border-input bg-background py-1 pl-2.5 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           {options.length === 0 && <option value="">Нет вариантов</option>}
           {options.map((opt) => (

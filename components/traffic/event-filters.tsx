@@ -48,7 +48,7 @@ export function EventFilters({
         <select
           value={deviceId}
           onChange={(e) => onDeviceChange(e.target.value)}
-          className="h-9 rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          className="select-chevron h-9 rounded-xl border border-border bg-background pl-3 pr-9 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           <option value="">Все устройства</option>
           {deviceOptions.map((id) => (
