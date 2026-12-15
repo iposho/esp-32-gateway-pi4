@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(15000),
       },
     )
+    if (res.status === 429) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
+    }
     if (!res.ok) {
       console.error('[Auth] reset request failed:', res.status)
       return NextResponse.json({ error: 'unavailable' }, { status: 503 })
