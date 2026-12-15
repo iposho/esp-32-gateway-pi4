@@ -10,7 +10,7 @@ Self-hosted панель управления ESP32-устройствами ч�
 
 | Компонент | Роль |
 |-----------|------|
-| **Next.js 16 (TS)** | Админка: вход по логину/паролю, дашборд, команды |
+| **Next.js 16 (TS)** | Админка: вход по email/паролю (Supabase Auth), дашборд, команды |
 | **Mosquitto** | MQTT-брокер (ESP32 ↔ бэкенд) |
 | **Node-RED** | Подписка на MQTT → запись в Supabase |
 | **Telegram bot** | Резервное управление устройствами через Telegram → MQTT |
@@ -429,7 +429,24 @@ docker compose up -d        # запустить admin + mosquitto + node-red + 
 - Node-RED — `:1880`
 - Telegram bot — без открытых портов, long polling к Telegram Bot API
 
-Вход в админку — логин/пароль из `ADMIN_USER` / `ADMIN_PASSWORD`.
+Вход в админку — email и пароль пользователя Supabase Auth. Админка пускает любого
+авторизованного пользователя, поэтому регистрация в Supabase должна быть закрыта:
+`DISABLE_SIGNUP=true` в `.env` стека Supabase.
+
+### Сброс пароля
+
+1. Открой `https://<домен-админки>/reset/<RESET_PATH_SECRET>` и нажми «Отправить ссылку».
+2. Письмо придёт на `RESET_EMAIL` (не чаще одного в минуту). Ссылка из него ведёт на
+   `/reset-password`, где задаётся новый пароль (от 10 символов).
+
+Что для этого нужно:
+
+- в `.env` админки: `RESET_PATH_SECRET` (например, `openssl rand -hex 16`), `RESET_EMAIL`,
+  при другом домене — `RESET_REDIRECT_URL`;
+- в `.env` стека Supabase: рабочие `SMTP_*` (подходит Gmail: `smtp.gmail.com:587` с паролем
+  приложения) и адрес админки в `ADDITIONAL_REDIRECT_URLS`
+  (`https://esp32.kuzyak.in/**`);
+- после правки `.env` Supabase: `docker compose up -d --no-deps auth`.
 
 ---
 
