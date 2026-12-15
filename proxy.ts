@@ -17,6 +17,10 @@ const PUBLIC_PATHS = [
   '/login',
   '/api/auth/login',
   '/api/auth/logout',
+  // Сброс пароля: секрет и токен из письма проверяются в самих страницах/роутах
+  '/reset',
+  '/reset-password',
+  '/api/auth/reset',
   '/api/status',
   '/api/firmware',
   // Внешний сайт; Bearer-токен проверяется в самом роуте
