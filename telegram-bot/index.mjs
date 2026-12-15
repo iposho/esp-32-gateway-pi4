@@ -318,6 +318,9 @@ function checkUnresponsiveDevices() {
 //  Telegram polling
 // ═══════════════════════════════════════════
 
+process.on('unhandledRejection', (reason) => {
+  console.error('[process] unhandled rejection:', reason?.message ?? reason)
+})
 process.on('SIGTERM', shutdown)
 process.on('SIGINT', shutdown)
 
@@ -1241,7 +1244,11 @@ function isAllowed(chatId) {
 
 async function notifyAll(text, replyMarkup) {
   for (const chatId of allowedChatIds) {
-    await sendMessage(chatId, text, replyMarkup)
+    try {
+      await sendMessage(chatId, text, replyMarkup)
+    } catch (error) {
+      console.error(`[telegram] notify to ${chatId} failed:`, error.message)
+    }
     await sleep(100)
   }
 }
