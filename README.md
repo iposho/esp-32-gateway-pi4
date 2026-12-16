@@ -61,8 +61,21 @@ flowchart LR
 
 Твой Supabase уже крутится на Pi. Нужно:
 
-1. **Применить схему БД.** Выполни `scripts/001_schema.sql` в SQL-редакторе
-   Supabase Studio (создаёт таблицы `devices`, `telemetry`, `commands`).
+1. **Применить схему БД.** Выполни в SQL-редакторе Supabase Studio по порядку:
+
+   - `scripts/001_schema.sql` — таблицы `devices`, `telemetry`, `commands` и RPC
+     для Node-RED (плюс два тестовых устройства, их можно удалить);
+   - `scripts/002_preserve_device_name.sql` — триггер, который не даёт затереть
+     название устройства из админки;
+   - `scripts/003_device_features.sql` — параметр `p_features` у
+     `merge_device_commands`. Flow из `flows.example.json` передаёт его всегда,
+     без этого скрипта capabilities в базу не запишутся.
+
+   `scripts/002_device_metrics.sql` нужен только базам, созданным старой версией
+   `001` (без `metrics`/`dashboard`); на свежей установке его пропусти.
+   `002_preserve_device_name.sql` переопределяет `set_device_status`, поэтому
+   применять его нужно **до** `006`: повторный запуск после `006` вернёт версию
+   функции, которая не снимает «надгробие» удалённого устройства.
 
    Для дашборда MQTT-трафика дополнительно выполни `scripts/004_mqtt_events.sql`
    (таблица `mqtt_events`, Realtime, retention-функция `cleanup_mqtt_events`).
@@ -86,7 +99,7 @@ flowchart LR
    Последним выполни `scripts/010_retention.sql` — сроки хранения данных
    (30 дней для `telemetry`, 7 дней для `mqtt_events`) и cron-джобы
    pg_cron, которые их чистят. Подробности — в разделе
-   [«10. Обслуживание БД»](#10-обслуживание-бд).
+   [«11. Обслуживание БД»](#11-обслуживание-бд).
 
    Скрипты 009 и 010 меняют принадлежащие `supabase_admin` функции и
    таблицы, поэтому и применять их нужно от этой роли:
@@ -108,7 +121,9 @@ flowchart LR
    ```
    Впиши его в `.env` как `SUPABASE_NETWORK`.
 
-3. **Взять ключи** из Supabase (`SERVICE_ROLE_KEY`, `ANON_KEY`) и вписать в `.env`.
+3. **Взять ключи** из Supabase и вписать в `.env`: `SERVICE_ROLE_KEY` →
+   `SUPABASE_SERVICE_ROLE_KEY`, `ANON_KEY` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+   Публичный адрес Supabase — в `NEXT_PUBLIC_SUPABASE_URL`.
 
 ---
 
@@ -174,8 +189,10 @@ mosquitto_pub -h <IP_Pi> -p 1883 -u esp32 -P <pass> \
 ## 3. Настройка Node-RED
 
 1. Открой Node-RED на `http://<IP_Pi>:1880` после `docker compose up`.
-2. Задай переменные окружения flow (передаются в контейнер из `.env`):
-   `SERVICE_ROLE_KEY`, `SUPABASE_REST`.
+2. Flow читает `SERVICE_ROLE_KEY` и `SUPABASE_REST`. Отдельно задавать их не
+   нужно: `docker-compose.yml` передаёт в контейнер `SUPABASE_SERVICE_ROLE_KEY`
+   из `.env` под именем `SERVICE_ROLE_KEY`, а `SUPABASE_REST` — как есть.
+   Credentials Node-RED шифруются ключом `AUTH_SECRET` из `.env`.
 3. Импортируй `node-red/flows.example.json` (Menu → Import).
 4. Flow подписывается на `devices/+/status`, `devices/+/telemetry`,
    `devices/+/capabilities` и `devices/#` (audit log → `mqtt_events`), преобразует
@@ -329,6 +346,9 @@ TELEGRAM_DEFAULT_DEVICE=balcony
 | `range`   | ряд `➖ [значение] ➕`; шаг — `step` или 10% от `min`…`max` |
 | `trigger` | обычная кнопка; `reboot`/`restart`/`reset`/`ota`/`format`/`erase` — через подтверждение |
 
+Для `select` и `text` отдельного интерфейса в боте нет: они показываются обычной
+кнопкой, которая отправляет команду без значения. Меняй их из админки.
+
 Текущее состояние toggle/range берётся из поля телеметрии с тем же именем,
 что и `action`. Иконки (`icon`) переводятся в эмодзи (`lightbulb` → 💡,
 `sun` → ☀️, `rotate-cw` → 🔄 …). Если в телеметрии есть `capture_url`
@@ -393,7 +413,9 @@ esp32-flamingo  ·  только что
 
 Таймер раз в минуту проверяет `wlan0` (состояние в NetworkManager + ping
 шлюза). Если связи нет дольше `WIFI_WATCHDOG_FAIL_SECONDS` (120 с), в
-Telegram уходит алерт; после восстановления — сообщение о простое.
+Telegram уходит алерт; после восстановления — сообщение о простое. Переходы
+«пропал» / «восстановлен» пишутся и в journal — в том числе короткие обрывы,
+о которых алерта не было.
 
 Установка (один раз, на Pi):
 
@@ -423,6 +445,10 @@ docker compose build       # собрать admin + telegram-bot
 docker compose up -d        # запустить admin + mosquitto + node-red + telegram-bot
 ```
 
+`NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_ANON_KEY` попадают в сборку
+админки как build args: после их изменения нужен `docker compose up -d --build admin`,
+одного перезапуска мало.
+
 Сервисы после запуска:
 - Админка — `http://<IP_Pi>:3000`
 - Mosquitto — `:1883` (MQTT), `:9001` (WS)
@@ -437,7 +463,8 @@ docker compose up -d        # запустить admin + mosquitto + node-red + 
 
 1. Открой `https://<домен-админки>/reset/<RESET_PATH_SECRET>` и нажми «Отправить ссылку».
 2. Письмо придёт на `RESET_EMAIL` (не чаще одного в минуту). Ссылка из него ведёт на
-   `/reset-password`, где задаётся новый пароль (от 10 символов).
+   `/reset-password`, где задаётся новый пароль (от 10 символов). После смены пароля
+   все сессии завершаются — нужно войти заново.
 
 Что для этого нужно:
 
@@ -512,11 +539,13 @@ esp32.kuzyak.in {
    - `toggle` → переключатель с текущим состоянием;
    - `range` → ползунок (`min`/`max`/`step`/`unit`), значение уходит на
      устройство через 0,4 с после того, как ползунок отпустили;
+   - `select` → выпадающий список из `options`;
+   - `text` → поле ввода с кнопкой «Сохранить» (`placeholder`, `max_length`);
    - `trigger` → кнопка «Выполнить».
 
    Пока команда выполняется, рядом крутится индикатор. Когда устройство
-   присылает телеметрию с новым состоянием, появляется «✓ Готово». Если ответа
-   нет 8 с — всплывает предупреждение.
+   присылает телеметрию с новым состоянием, появляется «✓ Готово». Если
+   подтверждения нет 15 с — всплывает предупреждение.
 3. **Камера** — последний снимок и кнопка «Сделать снимок» (если в телеметрии
    есть `camera_ready` / `last_photo_url`).
 4. **Показания** — метрики по группам из схемы `metrics`. То, чем управляют
@@ -535,12 +564,30 @@ esp32.kuzyak.in {
 В интерфейсе встроена поддержка OTA-обновлений:
 1. На странице устройства откройте **Обслуживание → Обновить прошивку (.bin)**
    и выберите собранный `.bin` файл.
-2. Файл сохраняется на сервере (в `public/firmware/`).
+2. Файл сохраняется на сервере (в `public/firmware/`) и отдаётся устройству по
+   `/api/firmware/<файл>` **без авторизации** — не зашивай в прошивку секреты, если
+   админка доступна из интернета. Volume для этой папки нет: после пересборки
+   контейнера `admin` загруженные прошивки пропадают.
 3. Бэкенд отправляет MQTT-команду устройству со ссылкой на прошивку (`{"action":"ota","url":"..."}`).
 4. Устройство может публиковать прогресс скачивания в телеметрию (`{"ota":"downloading","progress":40}`).
 5. Под названием устройства (и на карточке на главной) появляется прогресс обновления.
 
-## 10. Обслуживание БД
+## 10. API для внешних сайтов
+
+Остальные `/api/*` доступны только после входа в админку. Без сессии работают:
+
+| Путь | Доступ | Ответ |
+|------|--------|-------|
+| `GET /api/status` | открыт | `{ status, total, online, offline }` — сколько устройств на связи |
+| `GET /api/flamingo` | `Authorization: Bearer <FLAMINGO_API_TOKEN>` | `{ on, online, changedAt, updatedAt }` — состояние из телеметрии `FLAMINGO_DEVICE_ID`, ключ `FLAMINGO_STATE_KEY`; история ищется за 24 ч |
+| `GET /api/camera/latest` | `CAMERA_API_TOKEN` | JPEG — свежий снимок с камеры, последней приславшей `last_photo_url` |
+| `GET /api/devices/<id>/camera` | `CAMERA_API_TOKEN` | JPEG — снимок с камеры конкретного устройства |
+| `GET /api/camera/birdfeeder…` | `CAMERA_API_TOKEN` | кормушка, список путей — в [docs/birdfeeder.md](docs/birdfeeder.md#эндпоинты-шлюза) |
+| `GET /api/firmware/<файл>.bin` | открыт | прошивка для OTA |
+
+`CAMERA_API_TOKEN` передаётся заголовком `Authorization: Bearer …` или параметром `?token=`.
+
+## 11. Обслуживание БД
 
 ### Retention (сроки хранения)
 
@@ -636,10 +683,13 @@ docker exec supabase-db df -h /dev/shm   # должно быть 1.0G
 ## Структура проекта
 
 ```
-app/                     # Next.js: страницы, API-роуты (auth, devices, command)
+app/                     # Next.js: страницы и API-роуты (auth, devices, command, ota, camera, birdfeeder)
 components/              # UI и дашборд
-lib/                     # supabase-клиент, auth (HMAC-cookie), mqtt-паблишер
-scripts/                 # SQL-миграции 001–016 (схема, retention, обслуживание, кормушка)
+lib/                     # Supabase-клиенты и Auth, mqtt-паблишер, логика кормушки
+proxy.ts                 # проверка сессии Supabase Auth и токена камеры
+instrumentation.ts       # фоновые задачи admin: распознавание птиц, чистка архива снимков
+docs/                    # документация кормушки
+scripts/                 # SQL-миграции 001–016, Wi-Fi watchdog, починка flow Node-RED
 mosquitto/config/        # конфиг + ACL брокера
 node-red/                # пример flow (развёрнутый node-red/data/ — вне git)
 scripts/fix-nodered-status-rpc.py  # перевод статуса/touch в развёрнутом flow на RPC (как в example)

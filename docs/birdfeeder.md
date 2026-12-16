@@ -72,7 +72,7 @@ BIRDFEEDER_DEVICE_ID=esp32-bird-cam
    `./scripts/build-ota.sh birdcam` → OTA из дашборда шлюза. Раздел — только `min_spiffs`.
 2. **Шлюз на Pi:**
    ```bash
-   cd ~/esp32-gateway-pi4        # путь к репозиторию на Pi
+   cd ~/esp-32-gateway-pi4       # путь к репозиторию на Pi
    git pull
    grep -q '^BIRDFEEDER_DEVICE_ID=' .env || echo 'BIRDFEEDER_DEVICE_ID=esp32-bird-cam' >> .env
    docker compose up -d --build admin
@@ -158,7 +158,9 @@ admin, раз в 15 с (lib/bird-classifier.ts):
   заката», «Восход −30 мин … закат +30 мин», фиксированные часы («06:00–20:00», «07:00–19:00»),
   «Круглосуточно» или своё время. Восход и закат запрашиваются из `sunrise-sunset.org`
   с автоматическим переходом на локальный расчёт NOAA (`lib/sun.ts`), если API недоступен.
-  `BIRD_AI_NIGHT_SKIP=0` в `.env` принудительно отключает ограничение.
+  `BIRD_AI_NIGHT_SKIP=0` в `.env` принудительно отключает ограничение. Место для расчёта
+  солнца — `BIRDFEEDER_LAT` / `BIRDFEEDER_LON`, название города — `BIRDFEEDER_CITY`
+  (по умолчанию Ереван), местное время — по `BIRDFEEDER_TZ`.
 - **Тёмные снимки** в модель не уходят: шлюз раскодирует JPEG (`jpeg-js`, ~0,1 с на Pi)
   и считает среднюю яркость так же, как прошивка. Ниже `BIRD_AI_MIN_LUMA` (по умолчанию 40
   из 255) — строка `is_bird=false`, `model='filter:dark'`, без цены и без учёта в дневном
@@ -329,7 +331,7 @@ select id, shot_at, is_bird, bird_confidence, species, confidence, prompt_versio
 Запускать в каталоге репозитория шлюза на Pi (Claude Code или аналог с доступом к shell):
 
 ```text
-Ты на Raspberry Pi в репозитории esp32-gateway-pi4 (docker compose: admin, mosquitto,
+Ты на Raspberry Pi в репозитории esp-32-gateway-pi4 (docker compose: admin, mosquitto,
 nodered, telegram-bot). Нужно раскатить поддержку кормушки — подробности
 в docs/birdfeeder.md. Задача:
 
