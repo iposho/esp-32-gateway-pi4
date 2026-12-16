@@ -20,6 +20,11 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // deviceId попадает в имя файла и в MQTT-топик: без /, \ и wildcard-ов + #
+    if (typeof deviceId !== 'string' || !/^[\w.-]{1,128}$/.test(deviceId)) {
+      return NextResponse.json({ error: 'Недопустимый deviceId' }, { status: 400 })
+    }
+
     const bytes = await file.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
