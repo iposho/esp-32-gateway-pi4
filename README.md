@@ -114,6 +114,11 @@ flowchart LR
    `scripts/014_bird_ai_schedule.sql`, `scripts/015_bird_photos.sql` (архив снимков
    и разметка) и `scripts/016_bird_visits.sql` (визиты для статистики), см. `docs/birdfeeder.md`.
 
+   `scripts/017_throttle_touch_device.sql` — `touch_device` перестаёт обновлять
+   строку `devices` на каждое сообщение телеметрии (пишет не чаще раза в 30 с),
+   что в разы сокращает запись на SD-карту. Применяй после `006` и от
+   `supabase_admin`, как 009/010.
+
 2. **Узнать имя docker-сети** Supabase-стека:
    ```bash
    docker network ls | grep supabase
@@ -199,6 +204,14 @@ mosquitto_pub -h <IP_Pi> -p 1883 -u esp32 -P <pass> \
    payload и пишет в Supabase через PostgREST: статус — `POST /rpc/set_device_status`,
    телеметрия — insert в `telemetry` + `rpc/touch_device`, capabilities —
    `rpc/merge_device_commands`.
+   `touch_device` вызывается на каждое сообщение телеметрии, но пишет в
+   `devices` не всегда: если устройство уже `is_online = true` и `last_seen`
+   моложе 30 секунд, функция выходит без записи (скрипт 017). Первое появление
+   устройства и переход из офлайна в онлайн записываются сразу. Поэтому
+   `devices.last_seen` может отставать от последней телеметрии на 30 с плюс
+   период телеметрии (~40 с при периоде 10 с) — на статус «онлайн» это не
+   влияет: порог `ONLINE_THRESHOLD_MS` — 60 с, и учитывается ещё время
+   последней строки `telemetry`.
    Внимание: эти подписки пересекаются — без `allow_duplicate_messages false`
    в `mosquitto.conf` каждое сообщение придёт дважды (см. раздел 2).
 5. Нажми **Deploy**.
@@ -230,7 +243,9 @@ docker compose restart nodered                        # только Node-RED, �
 `flows.example.json` и переводит следующие за ними `http request` в режим
 `method: use` (метод и URL задаёт function-узел). Так статус идёт через
 `rpc/set_device_status`, а отметка «устройство живо» — через `rpc/touch_device`
-вместо прямого upsert с `name: deviceId`, который затирал бы имя из админки.
+вместо прямого upsert с `name: deviceId`, который затирал бы имя из админки
+(и обновлял бы строку `devices` на каждое сообщение — `touch_device` после
+скрипта 017 делает это не чаще раза в 30 с).
 Если в других узлах остался прямой upsert в `/devices`, скрипт это покажет.
 После перезапуска обнови вкладку редактора Node-RED — иначе Deploy из старой
 вкладки перезапишет исправленный flow.
