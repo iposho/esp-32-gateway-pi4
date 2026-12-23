@@ -100,6 +100,8 @@ services:
       TELEGRAM_POLL_TIMEOUT: ${TELEGRAM_POLL_TIMEOUT:-30}
       # Через сколько секунд тишины считать online-устройство пропавшим (0 — выключить)
       TELEGRAM_OFFLINE_TIMEOUT: ${TELEGRAM_OFFLINE_TIMEOUT:-120}
+      # Сколько секунд ждать возвращения устройства, прежде чем сообщать об офлайне (0 — сообщать сразу)
+      TELEGRAM_STATUS_DEBOUNCE: ${TELEGRAM_STATUS_DEBOUNCE:-180}
       # Как часто (сек) обновлять список устройств, названия и порядок из админки
       TELEGRAM_SYNC_INTERVAL: ${TELEGRAM_SYNC_INTERVAL:-60}
       MQTT_URL: mqtt://mosquitto:1883

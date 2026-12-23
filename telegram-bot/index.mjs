@@ -11,6 +11,7 @@ const {
   TELEGRAM_DEFAULT_DEVICE = '',
   TELEGRAM_POLL_TIMEOUT = '30',
   TELEGRAM_OFFLINE_TIMEOUT = '120',
+  TELEGRAM_STATUS_DEBOUNCE = '180',
   TELEGRAM_API_BASE = 'https://api.telegram.org',
   MQTT_URL = 'mqtt://mosquitto:1883',
   MQTT_USERNAME = '',
@@ -231,7 +232,35 @@ mqttClient.on('message', (topic, payloadBuffer) => {
     const previousStatus = device.status
     device.status = nextStatus
 
-    if (device.statusSeen && previousStatus !== nextStatus) {
+    // Короткие обрывы (плохой Wi-Fi, переподключение к брокеру) не шумят:
+    // об уходе в офлайн сообщаем, только если устройство не вернулось за время дебаунса.
+    const debounced = statusDebounceMs > 0 && device.statusSeen && previousStatus !== nextStatus
+    if (debounced && previousStatus === 'online' && nextStatus === 'offline') {
+      if (!device._offlineTimer && !device._offlineNotified) {
+        device._offlineSince = Date.now()
+        device._offlineTimer = setTimeout(() => {
+          device._offlineTimer = null
+          if (device.status !== 'offline') return
+          device._offlineNotified = true
+          const downFor = formatUptime(Math.round((Date.now() - device._offlineSince) / 1000))
+          if (isVisible(device)) {
+            void notifyAll(
+              `${statusEmoji('offline')} <b>${escapeHtml(nameOf(device))}</b>\nНет связи уже ${downFor}`,
+              deviceKeyboard(device),
+            )
+          }
+        }, statusDebounceMs)
+      }
+    } else if (debounced && previousStatus === 'offline' && nextStatus === 'online' && device._offlineTimer) {
+      // Вернулось раньше, чем успели сообщить об обрыве, — молчим
+      clearTimeout(device._offlineTimer)
+      device._offlineTimer = null
+    } else if (device.statusSeen && previousStatus !== nextStatus) {
+      if (device._offlineTimer) {
+        clearTimeout(device._offlineTimer)
+        device._offlineTimer = null
+      }
+      device._offlineNotified = false
       const detail = payload && typeof payload === 'object' && typeof payload.error === 'string' && payload.error
         ? `
 🚨 <code>${escapeHtml(payload.error)}</code>`
@@ -295,6 +324,8 @@ mqttClient.on('message', (topic, payloadBuffer) => {
 // ── Offline detection ────────────────────────
 
 const offlineTimeoutMs = Math.max(0, Number(TELEGRAM_OFFLINE_TIMEOUT) || 0) * 1000
+/** Сколько ждать возвращения устройства, прежде чем сообщать об офлайне (0 — сообщать сразу) */
+const statusDebounceMs = Math.max(0, Number(TELEGRAM_STATUS_DEBOUNCE) || 0) * 1000
 if (offlineTimeoutMs > 0) {
   setInterval(checkUnresponsiveDevices, Math.max(1000, Math.min(offlineTimeoutMs / 4, 15_000)))
 }
@@ -1293,11 +1324,23 @@ async function sendPhoto(chatId, url, replyMarkup) {
 }
 
 async function telegram(method, payload) {
-  const response = await fetch(`${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/${method}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
+  // Сеть до Telegram изредка рвёт соединение — отправку повторяем, чтобы уведомление не терялось.
+  // getUpdates не повторяем: цикл опроса сам перезапросит.
+  const attempts = method === 'getUpdates' ? 1 : 3
+  let response
+  for (let attempt = 1; ; attempt++) {
+    try {
+      response = await fetch(`${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      break
+    } catch (error) {
+      if (attempt >= attempts) throw error
+      await sleep(1000 * attempt)
+    }
+  }
 
   const data = await response.json()
   if (!response.ok || data.ok === false) {
