@@ -1,56 +1,52 @@
 'use client'
 
 import { useState } from 'react'
-import { BookOpen, ChevronDown } from 'lucide-react'
-import { Card } from '@/components/ui/card'
+import { ChevronDown } from 'lucide-react'
 import { COMMAND_REFERENCE, MQTT_TOPICS } from '@/lib/commands'
 
 export function CommandsReference() {
   const [open, setOpen] = useState(false)
 
   return (
-    <Card className="overflow-hidden bg-card/70">
+    <div>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-14 w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/35 sm:px-5"
+        aria-expanded={open}
+        className="link-action gap-2 text-base"
       >
-        <div className="flex items-center gap-3 text-sm font-semibold text-foreground">
-          <span className="flex size-9 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <BookOpen className="size-4" />
-          </span>
-          <span>Справочник MQTT и команд</span>
-        </div>
+        Справочник MQTT и команд
         <ChevronDown
-          className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          className={`size-4 shrink-0 text-[var(--muted)] transition-transform ${open ? 'rotate-180' : ''}`}
+          aria-hidden
         />
       </button>
 
       {open && (
-        <div className="flex flex-col gap-5 border-t border-border px-4 py-4 sm:px-5">
+        <div className="mt-3 flex flex-col gap-6">
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <h3 className="mb-2 text-sm font-semibold text-[var(--muted)]">
               Топики
             </h3>
-            <div className="overflow-x-auto rounded-2xl border border-border bg-background/35">
-              <table className="w-full min-w-[32rem] text-left text-sm">
-                <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[32rem] border-collapse text-left text-[15px]">
+                <thead>
                   <tr>
-                    <th className="px-3 py-2 font-semibold">Топик</th>
-                    <th className="px-3 py-2 font-semibold">Направление</th>
-                    <th className="px-3 py-2 font-semibold">Пример payload</th>
+                    <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">Топик</th>
+                    <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">Направление</th>
+                    <th className="border-b border-[var(--line)] pb-2 text-sm font-semibold text-[var(--muted)]">Пример payload</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody>
                   {MQTT_TOPICS.map((row) => (
-                    <tr key={row.topic} className="transition-colors hover:bg-muted/30">
-                      <td className="px-3 py-2 font-mono text-xs">{row.topic}</td>
-                      <td className="px-3 py-2 text-muted-foreground text-xs">{row.direction}</td>
-                      <td className="px-3 py-2">
-                        <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                    <tr key={row.topic}>
+                      <td className="py-2 pr-4 align-top font-mono text-sm">{row.topic}</td>
+                      <td className="py-2 pr-4 align-top text-sm text-[var(--muted)]">{row.direction}</td>
+                      <td className="py-2 align-top">
+                        <code className="rounded-[5px] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[13px]">
                           {row.payload}
                         </code>
-                        <p className="mt-1 text-[11px] text-muted-foreground">{row.note}</p>
+                        <p className="mt-1 text-sm text-[var(--muted)]">{row.note}</p>
                       </td>
                     </tr>
                   ))}
@@ -60,43 +56,49 @@ export function CommandsReference() {
           </section>
 
           <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <h3 className="mb-2 text-sm font-semibold text-[var(--muted)]">
               Команды (action)
             </h3>
-            <div className="overflow-x-auto rounded-2xl border border-border bg-background/35">
-              <table className="w-full min-w-[28rem] text-left text-sm">
-                <thead className="border-b border-border bg-muted/50 text-[11px] text-muted-foreground">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[28rem] border-collapse text-left text-[15px]">
+                <thead>
                   <tr>
-                    <th className="px-3 py-2 font-semibold">action</th>
-                    <th className="px-3 py-2 font-semibold">Название</th>
-                    <th className="px-3 py-2 font-semibold">JSON</th>
-                    <th className="px-3 py-2 font-semibold">Описание</th>
+                    <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">action</th>
+                    <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">Название</th>
+                    <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">JSON</th>
+                    <th className="border-b border-[var(--line)] pb-2 text-sm font-semibold text-[var(--muted)]">Описание</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody>
                   {COMMAND_REFERENCE.map((cmd) => (
-                    <tr key={cmd.action} className="transition-colors hover:bg-muted/30">
-                      <td className="px-3 py-2 font-mono text-xs">{cmd.action}</td>
-                      <td className="px-3 py-2 text-xs">{cmd.title}</td>
-                      <td className="px-3 py-2">
-                        <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px]">
+                    <tr key={cmd.action}>
+                      <td className="py-2 pr-4 align-top font-mono text-sm">{cmd.action}</td>
+                      <td className="py-2 pr-4 align-top text-sm">{cmd.title}</td>
+                      <td className="py-2 pr-4 align-top">
+                        <code className="rounded-[5px] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[13px]">
                           {cmd.payload}
                         </code>
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground text-xs">{cmd.description}</td>
+                      <td className="py-2 align-top text-sm text-[var(--muted)]">{cmd.description}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="mt-2.5 text-[11px] text-muted-foreground leading-relaxed">
-              Админка публикует в <code className="font-mono bg-muted px-1 py-0.5 rounded text-[10px]">devices/&lt;device_id&gt;/command</code>.
-              Своя прошивка должна подписаться на этот топик и разбирать поле{' '}
-              <code className="font-mono bg-muted px-1 py-0.5 rounded text-[10px]">action</code>.
+            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+              Админка публикует в{' '}
+              <code className="rounded-[5px] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[13px]">
+                devices/&lt;device_id&gt;/command
+              </code>
+              . Своя прошивка должна подписаться на этот топик и разбирать поле{' '}
+              <code className="rounded-[5px] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[13px]">
+                action
+              </code>
+              .
             </p>
           </section>
         </div>
       )}
-    </Card>
+    </div>
   )
 }

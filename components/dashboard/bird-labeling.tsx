@@ -4,12 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
-import { ArrowLeft, Bird, Check, FlaskConical, Loader2, RefreshCw, Undo2, X } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Metric } from "@/components/ui/metric";
 import type { LabelFilter, LabelItem, LabelsResponse } from "@/app/api/birdfeeder/labels/route";
 import type { BirdAiUsage } from "@/lib/bird-ai-usage";
 import { REGION_SPECIES } from "@/lib/bird-species";
@@ -59,6 +60,12 @@ function photoUrl(id: number): string {
   return `/api/birdfeeder/photo?detection=${id}`;
 }
 
+const chipBase =
+  "inline-flex min-h-11 items-center text-[15px] disabled:cursor-not-allowed disabled:opacity-50";
+const chipActive = "font-bold text-[var(--fg)] no-underline";
+const chipIdle =
+  "text-[var(--link)] underline decoration-[color-mix(in_srgb,currentColor_32%,transparent)] underline-offset-[0.25em] hover:text-[var(--link-hover)]";
+
 export function BirdLabeling() {
   const [filter, setFilter] = useState<LabelFilter>("unlabeled");
 
@@ -107,37 +114,36 @@ export function BirdLabeling() {
   }
 
   return (
-    <DashboardShell
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void mutate()}
-          aria-label="Обновить"
-          className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
-        >
-          <RefreshCw className={cn("size-3.5", isLoading && "animate-spin")} />
-          <span className="hidden sm:inline">Обновить</span>
-        </Button>
-      }
-    >
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
-        <Link
-          href="/dashboard"
-          className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden />
-          Устройства
-        </Link>
+    <DashboardShell>
+      <main className="mx-auto w-full max-w-[1160px] px-5 pb-12 pt-2 sm:px-12 sm:pt-3">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center gap-1.5 text-[15px]"
+          >
+            <ArrowLeft className="size-[15px]" aria-hidden />
+            Устройства
+          </Link>
+          <button
+            type="button"
+            className="link-action text-[15px]"
+            onClick={() => void mutate()}
+            aria-label="Обновить"
+          >
+            <RefreshCw
+              className={cn("mr-1 size-3.5", isLoading && "animate-spin")}
+              aria-hidden
+            />
+            Обновить
+          </button>
+        </div>
 
-        <div className="mb-6">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Кормушка
-          </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <div className="mt-1">
+          <p className="text-sm text-[var(--muted)]">Кормушка</p>
+          <h1 className="mt-2 text-[31px] font-bold leading-[1.08] tracking-[-0.028em] sm:text-[44px] sm:leading-[1.06]">
             Разметка снимков
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          </h1>
+          <p className="mt-3.5 max-w-[68ch] text-base leading-[1.42] sm:text-[18px] sm:leading-[1.38]">
             Отметьте, есть ли на снимке птица и какая. По этим ответам проверка модели считает,
             как часто она ошибается, и помогает выбрать порог уверенности. Важнее всего спорные
             снимки и ошибки модели, а не очевидные.
@@ -145,71 +151,76 @@ export function BirdLabeling() {
         </div>
 
         {counts && (
-          <dl className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Tile label="В архиве" value={String(counts.archived)} />
-            <Tile
+          <div className="mt-8 grid grid-cols-2 gap-x-7 gap-y-5 sm:grid-cols-4">
+            <Metric size="lg" label="В архиве" value={String(counts.archived)} />
+            <Metric
+              size="lg"
               label="Размечено"
               value={String(counts.labeled)}
-              hint={
+              note={
                 counts.labeled >= LABEL_GOAL
                   ? "достаточно для проверки"
                   : `для проверки нужно ~${LABEL_GOAL}`
               }
             />
-            <Tile label="С птицей" value={String(counts.labeledBird)} />
-            <Tile label="Без птицы" value={String(counts.labeledNoBird)} />
-          </dl>
+            <Metric size="lg" label="С птицей" value={String(counts.labeledBird)} />
+            <Metric size="lg" label="Без птицы" value={String(counts.labeledNoBird)} />
+          </div>
         )}
 
         <EvalPanel labeled={counts?.labeled ?? 0} />
 
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-0.5 rounded-lg border border-border/60 bg-muted/30 p-0.5">
-            {FILTERS.map((f) => (
-              <button
-                key={f.value}
-                type="button"
-                onClick={() => setFilter(f.value)}
-                className={cn(
-                  "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-                  filter === f.value
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <span className="text-xs text-muted-foreground">
+        <div className="mb-7 mt-8 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-base">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              onClick={() => setFilter(f.value)}
+              aria-pressed={filter === f.value}
+              className={cn(chipBase, filter === f.value ? chipActive : chipIdle)}
+            >
+              {f.label}
+            </button>
+          ))}
+          <span className="text-sm text-[var(--muted)]">
             {FILTERS.find((f) => f.value === filter)?.hint}
           </span>
         </div>
 
         {error && (
-          <Card className="mb-6 border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div
+            role="alert"
+            className="mb-7 rounded-lg bg-[var(--surface)] px-4 py-3 text-base text-[var(--err)]"
+          >
             Не удалось загрузить снимки: {(error as Error).message}
-          </Card>
+          </div>
         )}
-        {isLoading && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
+        {isLoading && (
+          <Loader2 className="size-5 animate-spin text-[var(--muted)]" aria-hidden />
+        )}
         {!isLoading && !error && items.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Здесь пусто. Архив пополняется снимками, которые уходят в модель днём.
+          <p className="text-base text-[var(--muted)]">
+            Здесь пусто. Архив пополняется снимками, которые уходят в модель днем.
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-7 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <LabelCard key={item.id} item={item} onLabel={saveLabel} />
           ))}
         </div>
 
         {hasMore && (
-          <div className="mt-6 flex justify-center">
-            <Button variant="outline" onClick={() => void setSize(size + 1)} disabled={loadingMore}>
-              {loadingMore && <Loader2 className="size-3.5 animate-spin" />}
-              Показать ещё
-            </Button>
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              className="link-action text-base"
+              onClick={() => void setSize(size + 1)}
+              disabled={loadingMore}
+            >
+              {loadingMore && <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />}
+              Показать еще
+            </button>
           </div>
         )}
       </main>
@@ -217,27 +228,19 @@ export function BirdLabeling() {
   );
 }
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="min-w-0 rounded-xl bg-muted/40 px-3 py-2.5">
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-base font-semibold tabular-nums">{value}</dd>
-      {hint && <dd className="truncate text-xs text-muted-foreground">{hint}</dd>}
-    </div>
-  );
-}
-
 function ModelAnswer({ item }: { item: LabelItem }) {
   if (item.error) {
-    return <span className="text-destructive">Ошибка модели</span>;
+    return <span className="text-[var(--err)]">Ошибка модели</span>;
   }
-  if (item.isBird === null) return <span>Модель не ответила</span>;
+  if (item.isBird === null) return <span className="text-[var(--muted)]">Модель не ответила</span>;
   const sure = item.birdConfidence === null ? "" : ` · ${percent(item.birdConfidence)}`;
   if (!item.isBird) {
     return (
       <span>
         Модель: нет птицы{sure}
-        {item.species && <span className="text-muted-foreground/70"> (думала: {item.species})</span>}
+        {item.species && (
+          <span className="text-[var(--muted)]"> (думала: {item.species})</span>
+        )}
       </span>
     );
   }
@@ -248,7 +251,7 @@ function ModelAnswer({ item }: { item: LabelItem }) {
       {item.species && (
         <>
           {" · "}
-          <span className="text-foreground">{item.species}</span>
+          <span className="text-[var(--fg)]">{item.species}</span>
           {item.confidence ? ` ${percent(item.confidence)}` : ""}
         </>
       )}
@@ -283,14 +286,13 @@ function LabelCard({
   const disagrees = item.labelBird !== null && item.isBird !== null && item.labelBird !== item.isBird;
 
   return (
-    <Card
-      className={cn(
-        "overflow-hidden bg-card/75 p-0",
-        disagrees && "ring-1 ring-amber-500/60",
-        agrees && "ring-1 ring-emerald-500/40",
-      )}
-    >
-      <a href={photoUrl(item.id)} target="_blank" rel="noreferrer" className="block bg-muted/40">
+    <article className="flex min-w-0 flex-col gap-2.5">
+      <a
+        href={photoUrl(item.id)}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-[10px] bg-[var(--surface)]"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- JPEG из архива, оптимизатор не нужен */}
         <img
           src={photoUrl(item.id)}
@@ -299,102 +301,103 @@ function LabelCard({
           className="aspect-[4/3] w-full object-cover"
         />
       </a>
-      <div className="space-y-2.5 p-3">
-        <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-          <span>{formatDate(item.shotAt)}</span>
-          <span className="truncate">#{item.id} · {item.promptVersion ?? "до v3"}</span>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          <ModelAnswer item={item} />
-        </p>
-        {disagrees && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">Модель ошиблась</p>
-        )}
 
-        <div className="flex gap-1.5">
-          <Button
-            size="sm"
-            variant={item.labelBird === true ? "default" : "outline"}
-            className="flex-1"
-            onClick={markBird}
-          >
-            <Bird className="size-3.5" aria-hidden />
-            Птица
-          </Button>
-          <Button
-            size="sm"
-            variant={item.labelBird === false ? "default" : "outline"}
-            className="flex-1"
-            onClick={() => void onLabel(item, false, null)}
-          >
-            <X className="size-3.5" aria-hidden />
-            Нет птицы
-          </Button>
-          {item.labelBird !== null && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Снять разметку"
-              title="Снять разметку"
-              onClick={() => void onLabel(item, null, null)}
-            >
-              <Undo2 className="size-3.5" />
-            </Button>
-          )}
-        </div>
+      <div className="flex items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
+        <span>{formatDate(item.shotAt)}</span>
+        <span className="truncate font-mono text-[13px]">
+          #{item.id} · {item.promptVersion ?? "до v3"}
+        </span>
+      </div>
 
-        {item.labelBird === true && (
-          <div className="space-y-1.5">
-            <select
-              value={other ? SPECIES_OTHER : selectValue}
-              onChange={(e) => {
-                const v = e.target.value;
-                if (v === SPECIES_OTHER) {
-                  setOther(true);
-                  return;
-                }
-                setOther(false);
-                void onLabel(item, true, v === SPECIES_UNKNOWN ? null : v);
-              }}
-              className="select-chevron h-8 w-full rounded-lg border border-border bg-background pl-2 pr-7 text-sm"
-              aria-label="Вид птицы"
-            >
-              <option value={SPECIES_UNKNOWN}>Вид неясен</option>
-              {REGION_SPECIES.map((s) => (
-                <option key={s.latin} value={s.latin}>
-                  {s.ru} ({s.latin})
-                </option>
-              ))}
-              <option value={SPECIES_OTHER}>
-                {selectValue === SPECIES_OTHER ? `Другой: ${item.labelSpeciesLatin}` : "Другой…"}
-              </option>
-            </select>
-            {other && (
-              <form
-                className="flex gap-1.5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!otherLatin.trim()) return;
-                  setOther(false);
-                  void onLabel(item, true, otherLatin.trim());
-                }}
-              >
-                <Input
-                  autoFocus
-                  value={otherLatin}
-                  onChange={(e) => setOtherLatin(e.target.value)}
-                  placeholder="Латинское название, напр. Upupa epops"
-                  className="h-8 text-sm"
-                />
-                <Button size="icon-sm" type="submit" aria-label="Сохранить вид">
-                  <Check className="size-3.5" />
-                </Button>
-              </form>
-            )}
-          </div>
+      <p className="text-[15px] leading-snug">
+        <ModelAnswer item={item} />
+      </p>
+      {agrees && (
+        <p className="text-sm font-semibold text-[var(--ok)]">Совпадает с моделью</p>
+      )}
+      {disagrees && (
+        <p className="text-sm font-semibold text-[var(--warn)]">Модель ошиблась</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          size="sm"
+          variant={item.labelBird === true ? "default" : "outline"}
+          className="min-w-[110px] flex-1 text-[15px]"
+          onClick={markBird}
+        >
+          Птица
+        </Button>
+        <Button
+          size="sm"
+          variant={item.labelBird === false ? "default" : "outline"}
+          className="min-w-[110px] flex-1 text-[15px]"
+          onClick={() => void onLabel(item, false, null)}
+        >
+          Нет птицы
+        </Button>
+        {item.labelBird !== null && (
+          <button
+            type="button"
+            className="link-action text-sm"
+            onClick={() => void onLabel(item, null, null)}
+          >
+            Снять
+          </button>
         )}
       </div>
-    </Card>
+
+      {item.labelBird === true && (
+        <div className="flex flex-col gap-2">
+          <Select
+            value={other ? SPECIES_OTHER : selectValue}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === SPECIES_OTHER) {
+                setOther(true);
+                return;
+              }
+              setOther(false);
+              void onLabel(item, true, v === SPECIES_UNKNOWN ? null : v);
+            }}
+            aria-label="Вид птицы"
+            className="text-[15px]"
+          >
+            <option value={SPECIES_UNKNOWN}>Вид неясен</option>
+            {REGION_SPECIES.map((s) => (
+              <option key={s.latin} value={s.latin}>
+                {s.ru} ({s.latin})
+              </option>
+            ))}
+            <option value={SPECIES_OTHER}>
+              {selectValue === SPECIES_OTHER ? `Другой: ${item.labelSpeciesLatin}` : "Другой…"}
+            </option>
+          </Select>
+          {other && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!otherLatin.trim()) return;
+                setOther(false);
+                void onLabel(item, true, otherLatin.trim());
+              }}
+            >
+              <Input
+                autoFocus
+                value={otherLatin}
+                onChange={(e) => setOtherLatin(e.target.value)}
+                placeholder="Латинское название, напр. Upupa epops"
+                className="text-sm"
+              />
+              <Button variant="outline" size="sm" type="submit" className="shrink-0">
+                Сохранить
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -432,12 +435,12 @@ type EvalState = {
 };
 
 const EVAL_LIMITS = [20, 50];
-/** Как часто спрашивать сервер, пока прогон идёт */
+/** Как часто спрашивать сервер, пока прогон идет */
 const EVAL_POLL_MS = 2_000;
 
 /**
  * Прогон /api/birdfeeder/eval: платный, поэтому только по кнопке и с подтверждением цены.
- * Идёт на сервере в фоне (долгий запрос рвёт прокси): страница опрашивает состояние,
+ * Идет на сервере в фоне (долгий запрос рвет прокси): страница опрашивает состояние,
  * показывает прогресс и последний результат — он переживает перезагрузку страницы.
  * Показывает точность и полноту по порогам и снимки, где модель ошиблась.
  */
@@ -489,52 +492,57 @@ function EvalPanel({ labeled }: { labeled: number }) {
     ) ?? [];
 
   return (
-    <Card className="mb-6 bg-card/75 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="mt-10">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight">
-            <FlaskConical className="size-4" aria-hidden />
+          <h2 className="text-[21px] font-bold leading-[1.2] tracking-[-0.012em]">
             Проверка модели
-          </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          </h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
             Последние размеченные снимки через текущий промпт и модель: {calls} вызовов, {estimate}
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <select
+        <div className="flex items-center gap-3">
+          <Select
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
-            className="select-chevron h-8 rounded-lg border border-border bg-background pl-2 pr-7 text-sm"
             aria-label="Сколько снимков"
+            className="w-auto"
           >
             {EVAL_LIMITS.map((n) => (
               <option key={n} value={n}>
                 {n} снимков
               </option>
             ))}
-          </select>
-          <Button size="sm" onClick={() => void start()} disabled={running || labeled === 0}>
-            {running && <Loader2 className="size-3.5 animate-spin" />}
+          </Select>
+          <Button variant="outline" onClick={() => void start()} disabled={running || labeled === 0}>
+            {running && <Loader2 className="size-4 animate-spin" />}
             Проверить
           </Button>
         </div>
       </div>
 
       {run && (
-        <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
-          Идёт проверка: {run.done} из {run.total} снимков. Страницу можно закрыть — результат
+        <p className="mt-4 text-base text-[var(--muted)]" aria-live="polite">
+          Идет проверка: {run.done} из {run.total} снимков. Страницу можно закрыть — результат
           останется здесь.
         </p>
       )}
       {!run && evalState?.error && (
-        <p className="mt-3 text-sm text-destructive">
+        <p className="mt-4 text-base text-[var(--err)]">
           Последняя проверка не завершилась: {evalState.error}
         </p>
       )}
 
       {result && (
-        <div className="mt-4 space-y-4 text-sm">
-          <p className="text-xs text-muted-foreground">
+        <div className="mt-6 flex flex-col gap-5">
+          <div className="grid grid-cols-3 gap-x-7 gap-y-4">
+            <Metric size="sm" label="Точность" value={percent(result.current.precision)} />
+            <Metric size="sm" label="Полнота" value={percent(result.current.recall)} />
+            <Metric size="sm" label="Вид" value={percent(result.current.speciesAccuracy)} />
+          </div>
+
+          <p className="text-sm text-[var(--muted)]">
             {evalState?.last ? `${formatDate(evalState.last.finishedAt)} · ` : ""}
             {result.model}
             {result.reference ? " · с кадром для сравнения, где он был" : ""} · {result.current.n} снимков ·
@@ -543,37 +551,50 @@ function EvalPanel({ labeled }: { labeled: number }) {
             {result.current.errors > 0 ? ` · ошибок: ${result.current.errors}` : ""}
           </p>
 
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-[var(--muted)]">
             В наборе: с птицей — {result.current.tp + result.current.fn}, без птицы —{" "}
             {result.current.fp + result.current.tn}. Верных «нет» — {result.current.tn}.
           </p>
+
           {result.current.tp + result.current.fn === 0 && (
-            <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <p className="rounded-lg bg-[var(--surface)] px-4 py-3 text-sm text-[var(--warn)]">
               В наборе нет снимков с птицей, поэтому точность и полноту не посчитать и порог
               не выбрать. Разметьте хотя бы 10–15 снимков с птицами (фильтр «Модель: птица»)
-              и запустите проверку ещё раз.
+              и запустите проверку еще раз.
             </p>
           )}
           {result.current.fp + result.current.tn === 0 && (
-            <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <p className="rounded-lg bg-[var(--surface)] px-4 py-3 text-sm text-[var(--warn)]">
               В наборе нет снимков без птицы: ложные «да» не проверить. Разметьте 10–15 таких
               снимков (фильтр «Модель: нет» или «Спорные»).
             </p>
           )}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[28rem] tabular-nums">
-              <thead className="text-xs text-muted-foreground">
+            <table className="w-full min-w-[28rem] border-collapse text-left text-[15px] tabular-nums">
+              <thead>
                 <tr>
-                  <th className="py-1 text-left font-medium">Порог уверенности</th>
-                  <th className="py-1 text-right font-medium" title="Доля настоящих птиц среди ответов «птица»">
+                  <th className="border-b border-[var(--line)] pb-2 pr-4 text-sm font-semibold text-[var(--muted)]">
+                    Порог уверенности
+                  </th>
+                  <th
+                    className="border-b border-[var(--line)] pb-2 pl-4 text-right text-sm font-semibold text-[var(--muted)]"
+                    title="Доля настоящих птиц среди ответов «птица»"
+                  >
                     Точность
                   </th>
-                  <th className="py-1 text-right font-medium" title="Доля найденных птиц">
+                  <th
+                    className="border-b border-[var(--line)] pb-2 pl-4 text-right text-sm font-semibold text-[var(--muted)]"
+                    title="Доля найденных птиц"
+                  >
                     Полнота
                   </th>
-                  <th className="py-1 text-right font-medium">Ложные «да»</th>
-                  <th className="py-1 text-right font-medium">Пропуски</th>
+                  <th className="border-b border-[var(--line)] pb-2 pl-4 text-right text-sm font-semibold text-[var(--muted)]">
+                    Ложные «да»
+                  </th>
+                  <th className="border-b border-[var(--line)] pb-2 pl-4 text-right text-sm font-semibold text-[var(--muted)]">
+                    Пропуски
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -589,48 +610,52 @@ function EvalPanel({ labeled }: { labeled: number }) {
             </table>
           </div>
           {result.current.speciesAccuracy !== null && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-[var(--muted)]">
               Вид угадан в {percent(result.current.speciesAccuracy)} найденных птиц с размеченным видом.
             </p>
           )}
 
           {Object.keys(result.stored).length > 0 && (
             <div>
-              <h4 className="mb-1 text-xs font-medium text-muted-foreground">
-                Сохранённые ответы на тех же снимках, по версиям промпта
-              </h4>
-              <table className="w-full tabular-nums">
-                <tbody>
-                  {Object.entries(result.stored).map(([version, m]) => (
-                    <MetricsRow key={version} label={`${version} (${m.n})`} m={m} />
-                  ))}
-                </tbody>
-              </table>
+              <h3 className="mb-2 text-sm font-semibold text-[var(--muted)]">
+                Сохраненные ответы на тех же снимках, по версиям промпта
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[24rem] border-collapse text-left text-[15px] tabular-nums">
+                  <tbody>
+                    {Object.entries(result.stored).map(([version, m]) => (
+                      <MetricsRow key={version} label={`${version} (${m.n})`} m={m} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {mistakes.length > 0 && (
             <div>
-              <h4 className="mb-2 text-xs font-medium text-muted-foreground">
+              <h3 className="mb-3 text-sm font-semibold text-[var(--muted)]">
                 Ошибки модели при текущем пороге ({mistakes.length})
-              </h4>
-              <div className="flex flex-wrap gap-2">
+              </h3>
+              <div className="flex flex-wrap gap-4">
                 {mistakes.map((r) => (
                   <a
                     key={r.id}
                     href={photoUrl(r.id)}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-28 text-xs text-muted-foreground"
+                    className="w-28 text-sm text-[var(--muted)]"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- JPEG из архива */}
                     <img
                       src={photoUrl(r.id)}
                       alt={`Снимок ${r.id}`}
                       loading="lazy"
-                      className="aspect-[4/3] w-full rounded-md object-cover"
+                      className="aspect-[4/3] w-full rounded-[10px] object-cover"
                     />
-                    {r.label ? "пропустила птицу" : "лишняя птица"} {percent(r.birdConfidence)}
+                    <span className="mt-1 block">
+                      {r.label ? "пропустила птицу" : "лишняя птица"} {percent(r.birdConfidence)}
+                    </span>
                   </a>
                 ))}
               </div>
@@ -638,18 +663,18 @@ function EvalPanel({ labeled }: { labeled: number }) {
           )}
         </div>
       )}
-    </Card>
+    </section>
   );
 }
 
 function MetricsRow({ label, m }: { label: string; m: EvalMetrics }) {
   return (
-    <tr className="border-t border-border/50">
-      <td className="py-1.5 text-muted-foreground">{label}</td>
-      <td className="py-1.5 text-right font-medium">{percent(m.precision)}</td>
-      <td className="py-1.5 text-right font-medium">{percent(m.recall)}</td>
-      <td className="py-1.5 text-right">{m.fp}</td>
-      <td className="py-1.5 text-right">{m.fn}</td>
+    <tr>
+      <td className="py-2 pr-4 text-[var(--muted)]">{label}</td>
+      <td className="py-2 pl-4 text-right font-semibold">{percent(m.precision)}</td>
+      <td className="py-2 pl-4 text-right font-semibold">{percent(m.recall)}</td>
+      <td className="py-2 pl-4 text-right">{m.fp}</td>
+      <td className="py-2 pl-4 text-right">{m.fn}</td>
     </tr>
   );
 }

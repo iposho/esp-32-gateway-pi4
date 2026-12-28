@@ -2,10 +2,9 @@
 
 import { useCallback, useState } from 'react'
 import useSWR from 'swr'
-import { ArrowUpDown, Check, Radio, RefreshCw, WifiOff } from 'lucide-react'
+import { RefreshCw, WifiOff } from 'lucide-react'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { DeviceGrid } from './device-grid'
 import { useCommandPolling } from './use-command-polling'
 import { sortDevices } from '@/lib/device-order'
@@ -66,75 +65,74 @@ export function Dashboard() {
 
   return (
     <DashboardShell>
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      <main className="mx-auto w-full max-w-[1160px] px-5 pb-12 pt-2 sm:px-12 sm:pt-3">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-5 sm:mb-9">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            <h1 className="text-[31px] font-bold leading-[1.08] tracking-[-0.028em] sm:text-[44px] sm:leading-[1.06]">
               Устройства
             </h1>
             {devices.length > 0 && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-[var(--muted)]">
                 <span
                   aria-hidden
                   className={
                     online > 0
-                      ? 'size-2 rounded-full bg-emerald-500'
-                      : 'size-2 rounded-full bg-muted-foreground/40'
+                      ? 'size-2 rounded-full bg-[var(--ok)]'
+                      : 'size-2 rounded-full bg-[var(--faint)]'
                   }
                 />
-                {online === devices.length
-                  ? `Все ${devices.length} в сети`
-                  : `${online} из ${devices.length} в сети`}
+                <span className={online > 0 ? 'font-semibold text-[var(--ok)]' : 'font-medium text-[var(--muted)]'}>
+                  {online === devices.length
+                    ? `Все ${devices.length} в сети`
+                    : `${online} из ${devices.length} в сети`}
+                </span>
+                <span className="text-[var(--faint)]">·</span>
+                <span>обновление каждые 3 с</span>
               </p>
             )}
           </div>
 
           {devices.length > 1 && (
             <Button
-              variant={isReordering ? 'default' : 'outline'}
+              variant="link"
               size="sm"
-              className="h-9 px-3"
+              className="text-[15px]"
               onClick={() => setIsReordering((v) => !v)}
             >
-              {isReordering ? <Check className="size-3.5" /> : <ArrowUpDown className="size-3.5" />}
               {isReordering ? 'Готово' : 'Изменить порядок'}
             </Button>
           )}
         </div>
 
         {isReordering && (
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-7 text-base text-[var(--muted)]">
             Стрелками на карточках поменяйте порядок устройств. Он сохраняется сразу.
           </p>
         )}
 
         {error && (
-          <Card className="mb-6 border-destructive/20 bg-destructive/10">
-            <CardContent className="flex items-center gap-2 px-4 py-3 text-sm text-destructive">
-              <WifiOff className="size-4 shrink-0" />
-              Не удалось загрузить устройства. Проверьте подключение к серверу.
-            </CardContent>
-          </Card>
+          <div
+            role="alert"
+            className="mb-8 flex items-start gap-2.5 rounded-lg bg-[var(--surface)] px-4 py-3.5 text-base text-[var(--err)]"
+          >
+            <WifiOff className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+            Не удалось загрузить устройства. Проверьте подключение к серверу.
+          </div>
         )}
 
         {isLoading && devices.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-20">
-            <RefreshCw className="size-5 animate-spin text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">Загружаем устройства…</span>
+            <RefreshCw className="size-5 animate-spin text-[var(--muted)]" aria-hidden />
+            <span className="text-[15px] text-[var(--muted)]">Загружаем устройства…</span>
           </div>
         ) : devices.length === 0 ? (
-          <Card className="border-dashed bg-card/50 shadow-none">
-            <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-              <div className="flex size-12 items-center justify-center rounded-full bg-muted">
-                <Radio className="size-5 text-muted-foreground" />
-              </div>
-              <h3 className="font-semibold text-foreground">Устройств пока нет</h3>
-              <p className="max-w-sm text-balance text-sm text-muted-foreground">
-                Включите ESP32 — как только оно подключится к сети, устройство
-                появится здесь автоматически.
-              </p>
-            </CardContent>
-          </Card>
+          <div className="py-16 text-center">
+            <h2 className="text-xl font-bold tracking-[-0.012em]">Устройств пока нет</h2>
+            <p className="mx-auto mt-2 max-w-sm text-base leading-relaxed text-[var(--muted)]">
+              Включите ESP32 — как только оно подключится к сети, устройство
+              появится здесь автоматически.
+            </p>
+          </div>
         ) : (
           <DeviceGrid
             devices={devices}

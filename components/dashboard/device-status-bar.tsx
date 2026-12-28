@@ -7,18 +7,20 @@ import { cn } from "@/lib/utils";
 
 /**
  * Статус устройства человеческим языком:
- * «В сети · только что» / «Нет связи · 3 ч назад» + прогресс обновления прошивки.
+ * «В сети · обновлено только что» / «Нет связи · 3 ч назад» + прогресс обновления прошивки.
  */
 export function DeviceStatusBar({
   online,
   lastSeen,
   payload,
   className,
+  showSeparator = true,
 }: {
   online: boolean;
   lastSeen: string | null;
   payload: Record<string, unknown>;
   className?: string;
+  showSeparator?: boolean;
 }) {
   const { otaStatus, otaProgress, isOtaActive } = getOtaStatus(payload);
   const otaText =
@@ -32,25 +34,25 @@ export function DeviceStatusBar({
 
   return (
     <div className={cn("min-w-0", className)}>
-      <p className="flex min-w-0 items-center gap-1.5 text-sm">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[15px] leading-snug">
+        {showSeparator && (
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              online ? "bg-[var(--ok)]" : "bg-[var(--faint)]",
+            )}
+          />
+        )}
         <span
-          aria-hidden
           className={cn(
-            "size-2 shrink-0 rounded-full",
-            online ? "bg-emerald-500" : "bg-muted-foreground/40",
-          )}
-        />
-        <span
-          className={cn(
-            "font-medium",
-            online
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-muted-foreground",
+            "font-semibold",
+            online ? "text-[var(--ok)]" : "font-medium text-[var(--muted)]",
           )}
         >
           {online ? "В сети" : "Нет связи"}
         </span>
-        <span className="truncate text-muted-foreground">
+        <span className="text-[var(--muted)]">
           · {online ? `обновлено ${timeAgo(lastSeen)}` : timeAgo(lastSeen)}
         </span>
       </p>
@@ -59,8 +61,8 @@ export function DeviceStatusBar({
         <div className="mt-2">
           <p
             className={cn(
-              "flex items-center gap-1.5 text-xs font-medium",
-              otaStatus === "failed" ? "text-destructive" : "text-primary",
+              "flex items-center gap-1.5 text-[13px] font-semibold",
+              otaStatus === "failed" ? "text-[var(--err)]" : "text-[var(--link)]",
             )}
           >
             <RefreshCw
@@ -74,7 +76,7 @@ export function DeviceStatusBar({
           </p>
           {isOtaActive && (
             <div
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border/80"
+              className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[var(--line-strong)]"
               role="progressbar"
               aria-valuenow={otaProgress}
               aria-valuemin={0}
@@ -82,7 +84,7 @@ export function DeviceStatusBar({
               aria-label="Прогресс обновления прошивки"
             >
               <div
-                className="h-full bg-primary motion-safe:transition-[width] motion-safe:duration-500"
+                className="h-full bg-[var(--btn)] motion-safe:transition-[width] motion-safe:duration-500"
                 style={{ width: `${Math.max(0, Math.min(100, otaProgress))}%` }}
               />
             </div>

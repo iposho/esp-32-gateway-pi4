@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { cn } from '@/lib/utils'
 import { applyManualOrder, moveDeviceId } from '@/lib/device-order'
 import { DeviceCard } from './device-card'
 import type { SendCommand } from './device-controls'
@@ -55,30 +54,23 @@ export function DeviceGrid({
   )
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-x-16 gap-y-9 md:grid-cols-2 md:gap-y-11">
       {orderedDevices.map((device, index) => (
-        <div
+        <DeviceCard
           key={device.id}
-          className={cn(
-            isReordering &&
-              'rounded-2xl outline-2 outline-offset-4 outline-dashed outline-primary/35',
-          )}
-        >
-          <DeviceCard
-            device={device}
-            onCommand={onCommand}
-            reorder={
-              isReordering
-                ? {
-                    canMoveUp: index > 0,
-                    canMoveDown: index < orderedDevices.length - 1,
-                    disabled: isSavingOrder,
-                    onMove: (direction) => void handleMove(device.device_id, direction),
-                  }
-                : undefined
-            }
-          />
-        </div>
+          device={device}
+          onCommand={onCommand}
+          reorder={
+            isReordering
+              ? {
+                  canMoveUp: index > 0,
+                  canMoveDown: index < orderedDevices.length - 1,
+                  disabled: isSavingOrder,
+                  onMove: (direction) => void handleMove(device.device_id, direction),
+                }
+              : undefined
+          }
+        />
       ))}
     </div>
   )

@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { LoaderCircle } from 'lucide-react'
+import { BrandLogo } from '@/components/brand-logo'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
 export function RequestResetForm({ secret }: { secret: string }) {
   const [message, setMessage] = useState<string | null>(null)
@@ -38,19 +39,35 @@ export function RequestResetForm({ secret }: { secret: string }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-base">Сброс пароля</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">Ссылка для смены пароля придёт на почту владельца.</p>
-          <Button onClick={send} disabled={loading || wait > 0}>
+    <main className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+      <div className="mx-auto flex min-h-screen w-full max-w-[1160px] flex-col items-center justify-center px-5 py-12 sm:px-12">
+        <div className="w-full max-w-[380px]">
+          <div className="mb-7 flex flex-col items-center gap-3 text-center">
+            <BrandLogo size={44} />
+            <div>
+              <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">
+                Сброс пароля
+              </h1>
+              <p className="mt-1 text-sm text-[var(--muted)]">ESP32 Gateway</p>
+            </div>
+          </div>
+
+          <p className="mb-5 text-center text-base leading-relaxed text-[var(--muted)]">
+            Ссылка для смены пароля придет на почту владельца.
+          </p>
+
+          <Button onClick={send} disabled={loading || wait > 0} className="w-full">
+            {loading && <LoaderCircle className="size-4 animate-spin" />}
             {loading ? 'Отправляю…' : wait > 0 ? `Повторить через ${wait} с` : 'Отправить ссылку'}
           </Button>
-          {message && <p role="status" className="text-sm">{message}</p>}
-        </CardContent>
-      </Card>
+
+          {message && (
+            <p role="status" className="mt-4 text-center text-[15px] text-[var(--fg)]">
+              {message}
+            </p>
+          )}
+        </div>
+      </div>
     </main>
   )
 }

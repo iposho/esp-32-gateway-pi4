@@ -5,14 +5,18 @@ type BrandLogoProps = {
   className?: string
 }
 
-export function BrandLogo({ size = 36, className }: BrandLogoProps) {
+/** Знак E32: плоский квадрат с моноширинной литерой (направление A) */
+export function BrandLogo({ size = 44, className }: BrandLogoProps) {
   return (
-    <img
-      src="/logo-mark.svg"
-      alt=""
-      width={size}
-      height={size}
-      className={cn('shrink-0 rounded-2xl shadow-lg shadow-primary/20', className)}
-    />
+    <span
+      aria-hidden
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center rounded-[10px] bg-[var(--fg)] font-mono text-[15px] font-bold leading-none tracking-[-0.04em] text-[var(--bg)]',
+        className,
+      )}
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }}
+    >
+      E32
+    </span>
   )
 }
