@@ -4,25 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Camera,
   CameraOff,
   ChevronDown,
-  Cpu,
-  Download,
-  FolderOpen,
   Loader2,
-  Pencil,
   RefreshCw,
-  Send,
-  Trash2,
-  Upload,
   WifiOff,
-  Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Metric } from "@/components/ui/metric";
 import { DeviceStatusBar } from "./device-status-bar";
 import {
   DeviceControls,
@@ -39,7 +30,7 @@ import {
   getFirmwareInfo,
   hasCameraMetrics,
 } from "@/lib/metrics";
-import { getCommandIcon, isDangerousCommand } from "@/lib/commands";
+import { isDangerousCommand } from "@/lib/commands";
 import { getOtaStatus, uploadDeviceFirmware } from "@/lib/ota";
 import type { CommandDef, Device, Telemetry } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -54,6 +45,44 @@ const SERVICE_INFO_KEYS = new Set([
   "firmware_version",
   "firmware_date",
 ]);
+
+function Section({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("mt-12 sm:mt-14", className)}>
+      <h2 className="mb-4 text-2xl font-bold leading-[1.12] tracking-[-0.02em] sm:text-[30px]">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function formatShotTime(iso?: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  const time = date.toLocaleTimeString("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  if (sameDay) return `сегодня в ${time}`;
+  return date.toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
 
 export function DeviceDetailView({
   device,
@@ -88,114 +117,85 @@ export function DeviceDetailView({
     <>
       <Link
         href="/dashboard"
-        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="mb-5 inline-flex min-h-11 items-center gap-1.5 text-[15px]"
       >
-        <ArrowLeft className="size-4" aria-hidden />
+        <ArrowLeft className="size-[15px]" aria-hidden />
         Все устройства
       </Link>
 
       <DeviceHeader device={device} onRename={onRename} />
 
       {!online && (
-        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-border bg-muted/40 px-4 py-3 text-sm">
+        <div className="mt-7 flex items-start gap-2.5 rounded-lg bg-[var(--surface)] px-4 py-3.5 text-base text-[var(--muted)]">
           <WifiOff
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+            className="mt-0.5 size-[18px] shrink-0 text-[var(--muted)]"
             aria-hidden
           />
-          <p className="text-muted-foreground">
+          <p>
             Устройство сейчас не на связи, поэтому управление недоступно.
-            Проверьте питание и Wi-Fi — как только оно подключится, всё
+            Проверьте питание и Wi-Fi — как только оно подключится, все
             заработает автоматически.
           </p>
         </div>
       )}
 
-      <div className="space-y-6">
-        {userCommands.length > 0 && (
-          <Section title="Управление">
-            <DeviceControls device={device} onCommand={onCommand} />
-          </Section>
-        )}
+      {userCommands.length > 0 && (
+        <Section title="Управление">
+          <DeviceControls device={device} onCommand={onCommand} />
+        </Section>
+      )}
 
-        {hasCameraMetrics(payload) && (
+      {hasCameraMetrics(payload) && (
+        <Section title="Камера">
           <CameraSection
             device={device}
             online={online}
             payload={payload}
             onCommand={onCommand}
           />
-        )}
+        </Section>
+      )}
 
-        {/* Камера кормушки: её телеметрия несёт счётчик визитов */}
-        {"bird_visits_today" in payload && <BirdAiUsageSection />}
+      {/* Камера кормушки: ее телеметрия несет счетчик визитов */}
+      {"bird_visits_today" in payload && (
+        <Section title="Распознавание птиц">
+          <BirdAiUsageSection />
+        </Section>
+      )}
 
-        {metricGroups.length > 0 && (
-          <Section title="Показания">
-            <div className="space-y-5">
-              {metricGroups.map(({ group, metrics }) => (
-                <div key={group}>
-                  {metricGroups.length > 1 && (
-                    <h3 className="mb-2 text-xs font-medium text-muted-foreground">
-                      {group}
-                    </h3>
-                  )}
-                  <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {metrics.map((metric) => {
-                      const Icon = metric.icon;
-                      return (
-                        <div
-                          key={metric.def.key}
-                          className="min-w-0 rounded-xl bg-muted/40 px-3 py-2.5"
-                        >
-                          <dt className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                            <Icon className="size-3 shrink-0" aria-hidden />
-                            {metric.label}
-                          </dt>
-                          <dd
-                            className="mt-0.5 truncate text-base font-semibold tabular-nums"
-                            title={metric.formatted}
-                          >
-                            {metric.formatted}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
+      {metricGroups.length > 0 && (
+        <Section title="Показания">
+          <div className="flex flex-col gap-6">
+            {metricGroups.map(({ group, metrics }) => (
+              <div key={group}>
+                {metricGroups.length > 1 && (
+                  <h3 className="mb-3 text-sm font-semibold text-[var(--muted)]">
+                    {group}
+                  </h3>
+                )}
+                <div className="grid grid-cols-2 gap-x-7 gap-y-5 sm:grid-cols-3">
+                  {metrics.map((metric) => (
+                    <Metric
+                      key={metric.def.key}
+                      label={metric.label}
+                      value={metric.formatted}
+                    />
+                  ))}
                 </div>
-              ))}
-            </div>
-          </Section>
-        )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
 
-        <MaintenanceSection
-          device={device}
-          online={online}
-          payload={payload}
-          onCommand={onCommand}
-          onDelete={onDelete}
-        />
-      </div>
+      <MaintenanceSection
+        device={device}
+        online={online}
+        payload={payload}
+        onCommand={onCommand}
+        onDelete={onDelete}
+      />
     </>
-  );
-}
-
-function Section({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <Card className="bg-card/75 p-4 sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </Card>
   );
 }
 
@@ -243,7 +243,7 @@ function DeviceHeader({
   }
 
   return (
-    <div className="mb-6">
+    <div>
       {isEditing ? (
         <Input
           ref={inputRef}
@@ -258,36 +258,38 @@ function DeviceHeader({
           }}
           onBlur={() => void save()}
           disabled={isSaving}
-          className="h-10 max-w-md rounded-lg px-2 text-2xl font-semibold"
+          className="h-11 max-w-md px-3 text-2xl font-bold tracking-[-0.02em]"
           maxLength={100}
           aria-label="Название устройства"
         />
       ) : (
-        <div className="flex min-w-0 items-center gap-1">
-          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="min-w-0 break-words text-[31px] font-bold leading-[1.08] tracking-[-0.028em] sm:text-[44px] sm:leading-[1.06]">
             {device.name}
           </h1>
           {onRename && (
             <Button
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0 text-muted-foreground hover:text-foreground"
+              variant="link"
+              size="sm"
+              className="text-[15px]"
               onClick={() => setIsEditing(true)}
-              aria-label="Переименовать"
-              title="Переименовать"
             >
-              <Pencil className="size-3.5" />
+              Переименовать
             </Button>
           )}
         </div>
       )}
-      <DeviceStatusBar
-        className="mt-1.5"
-        online={device.is_online}
-        lastSeen={device.last_seen}
-        payload={device.latest?.payload ?? {}}
-      />
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <DeviceStatusBar
+          showSeparator
+          online={device.is_online}
+          lastSeen={device.last_seen}
+          payload={device.latest?.payload ?? {}}
+        />
+        <span aria-hidden className="text-[var(--faint)]">·</span>
+        <span className="font-mono text-sm text-[var(--muted)]">{device.device_id}</span>
+      </div>
     </div>
   );
 }
@@ -315,6 +317,7 @@ function CameraSection({
   const retryRef = useRef(0);
   const hasPhoto = Boolean(payload.last_photo_url);
   const photoUrl = `/api/devices/${encodeURIComponent(device.device_id)}/camera`;
+  const shotTime = formatShotTime(device.latest?.created_at);
 
   useEffect(() => {
     return () => {
@@ -340,7 +343,7 @@ function CameraSection({
     setImgTimestamp(Date.now());
   }
 
-  // Кадр с камеры каждый раз новый (no-store): берём свежий, сохраняем файлом
+  // Кадр с камеры каждый раз новый (no-store): берем свежий, сохраняем файлом
   // и его же показываем
   async function download() {
     setIsDownloading(true);
@@ -380,48 +383,15 @@ function CameraSection({
   }
 
   return (
-    <Section
-      title="Камера"
-      action={
-        hasPhoto ? (
-          <div className="flex items-center gap-1">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              onClick={() => void download()}
-              disabled={!online || isDownloading}
-              aria-label="Скачать снимок"
-              title="Скачать снимок"
-            >
-              {isDownloading ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Download className="size-3.5" />
-              )}
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              onClick={refreshPhoto}
-              aria-label="Перезагрузить картинку"
-              title="Перезагрузить картинку"
-            >
-              <RefreshCw
-                className={cn("size-3.5", imgLoading && "animate-spin")}
-              />
-            </Button>
-          </div>
-        ) : undefined
-      }
-    >
-      <div className="overflow-hidden rounded-xl bg-muted/40">
+    <>
+      <div className="overflow-hidden rounded-[10px] bg-[var(--surface)]">
         {hasPhoto && !imgError ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={downloadedUrl ?? `${photoUrl}?t=${imgTimestamp}`}
             alt={`Снимок камеры «${device.name}»`}
             className={cn(
-              "aspect-video w-full object-contain transition-opacity duration-300",
+              "aspect-video w-full object-contain",
               imgLoading ? "opacity-50" : "opacity-100",
             )}
             onLoad={() => {
@@ -440,29 +410,54 @@ function CameraSection({
             }}
           />
         ) : (
-          <div className="flex aspect-video flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
-            <CameraOff className="size-8 opacity-40" aria-hidden />
+          <div className="flex aspect-video flex-col items-center justify-center gap-2 text-base text-[var(--muted)]">
+            <CameraOff className="size-8 text-[var(--faint)]" aria-hidden />
             {online ? "Снимка пока нет" : "Камера не на связи"}
           </div>
         )}
       </div>
-      <Button
-        className="mt-3 h-10 w-full"
-        disabled={!online || isCapturing}
-        onClick={() => void capture()}
-      >
-        {isCapturing ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Camera className="size-4" />
-        )}
-        Сделать снимок
-      </Button>
-    </Section>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[15px] text-[var(--muted)]">
+        <span>
+          {hasPhoto ? "Последний снимок" : "Снимок камеры"}
+          {hasPhoto && shotTime ? ` · ${shotTime}` : ""}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-[22px] gap-y-1">
+          <Button
+            className="min-h-11 px-4 text-[15px]"
+            disabled={!online || isCapturing}
+            onClick={() => void capture()}
+          >
+            {isCapturing && <Loader2 className="size-4 animate-spin" />}
+            Сделать снимок
+          </Button>
+          <button
+            type="button"
+            className="link-action"
+            onClick={() => void download()}
+            disabled={!hasPhoto || !online || isDownloading}
+          >
+            {isDownloading ? "Скачиваем…" : "Скачать"}
+          </button>
+          <button
+            type="button"
+            className="link-action"
+            onClick={refreshPhoto}
+            disabled={!hasPhoto}
+          >
+            <RefreshCw
+              className={cn("mr-1 size-3.5", imgLoading && "animate-spin")}
+              aria-hidden
+            />
+            Обновить
+          </button>
+        </span>
+      </div>
+    </>
   );
 }
 
-/* ── Обслуживание: всё техническое, свёрнуто по умолчанию ── */
+/* ── Обслуживание: все техническое ── */
 
 function MaintenanceSection({
   device,
@@ -487,7 +482,15 @@ function MaintenanceSection({
 
   const ip = getDeviceIp(payload);
   const firmware = getFirmwareInfo(payload);
-  const { isOtaActive } = getOtaStatus(payload);
+  const { otaStatus, isOtaActive } = getOtaStatus(payload);
+  const otaLabel =
+    otaStatus === "failed"
+      ? "Обновление не удалось"
+      : otaStatus === "success"
+        ? "Прошивка обновлена"
+        : isOtaActive
+          ? "Идет обновление"
+          : "Нет активных обновлений";
   const dangerousCommands = (device.metadata?.commands ?? []).filter(
     isDangerousCommand,
   );
@@ -561,161 +564,134 @@ function MaintenanceSection({
   }
 
   return (
-    <Card className="bg-card/75 p-0">
-      <details className="group">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 sm:px-5 [&::-webkit-details-marker]:hidden">
-          <span className="flex items-center gap-2">
-            <Wrench className="size-4 text-muted-foreground" aria-hidden />
-            <span className="text-base font-semibold tracking-tight">
-              Обслуживание
-            </span>
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              · прошивка, перезагрузка, удаление
-            </span>
-          </span>
-          <ChevronDown
-            className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
-            aria-hidden
+    <>
+      <Section title="Обслуживание">
+        <dl className="grid grid-cols-[120px_1fr] gap-x-3.5 gap-y-2.5 text-[15px] sm:grid-cols-[180px_1fr] sm:gap-x-6 sm:gap-y-3 sm:text-[17px]">
+          <dt className="text-[var(--muted)]">ID устройства</dt>
+          <dd className="break-all font-mono text-sm sm:text-base">
+            {device.device_id}
+          </dd>
+          <dt className="text-[var(--muted)]">IP-адрес</dt>
+          <dd className="font-mono text-sm sm:text-base">{ip ?? "—"}</dd>
+          <dt className="text-[var(--muted)]">Прошивка</dt>
+          <dd>
+            {firmware.version ? `v${firmware.version}` : "—"}
+            {firmware.date && (
+              <span className="text-[var(--muted)]"> от {firmware.date}</span>
+            )}
+          </dd>
+          <dt className="text-[var(--muted)]">OTA</dt>
+          <dd
+            className={
+              otaStatus === "failed"
+                ? "text-[var(--err)]"
+                : otaStatus === "success" || isOtaActive
+                  ? "text-[var(--link)]"
+                  : ""
+            }
+          >
+            {otaLabel}
+          </dd>
+        </dl>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-[22px] gap-y-0 text-base">
+          <button
+            type="button"
+            className="link-action"
+            disabled={!online}
+            onClick={() => setIsFileModalOpen(true)}
+          >
+            Файлы
+          </button>
+          <button
+            type="button"
+            className="link-action"
+            disabled={!online}
+            onClick={() => setIsPinModalOpen(true)}
+          >
+            Пины
+          </button>
+          <button
+            type="button"
+            className="link-action"
+            disabled={!online || isUploading || isOtaActive}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {isUploading ? "Загружаем прошивку…" : "Обновить прошивку"}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".bin"
+            className="hidden"
+            onChange={handleFirmware}
           />
-        </summary>
-
-        <div className="space-y-6 border-t border-border/60 px-4 py-4 sm:px-5">
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted-foreground">ID устройства</dt>
-            <dd className="break-all font-mono text-xs sm:text-sm">
-              {device.device_id}
-            </dd>
-            <dt className="text-muted-foreground">IP-адрес</dt>
-            <dd className="font-mono text-xs sm:text-sm">{ip ?? "—"}</dd>
-            <dt className="text-muted-foreground">Прошивка</dt>
-            <dd>
-              {firmware.version ? `v${firmware.version}` : "—"}
-              {firmware.date && (
-                <span className="text-muted-foreground"> от {firmware.date}</span>
+          {dangerousCommands.map((cmd) => (
+            <button
+              key={cmd.action}
+              type="button"
+              className="link-action"
+              disabled={!online || busyAction !== null}
+              onClick={() => runDangerous(cmd)}
+            >
+              {busyAction === cmd.action && (
+                <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
               )}
-            </dd>
-          </dl>
-
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Button
-              variant="outline"
-              className="h-10 justify-start"
-              disabled={!online || isUploading || isOtaActive}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              {isUploading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Upload className="size-4" />
-              )}
-              Обновить прошивку (.bin)
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".bin"
-              className="hidden"
-              onChange={handleFirmware}
-            />
-            {dangerousCommands.map((cmd) => {
-              const Icon = getCommandIcon(cmd.icon);
-              return (
-                <Button
-                  key={cmd.action}
-                  variant="outline"
-                  className="h-10 justify-start"
-                  disabled={!online || busyAction !== null}
-                  onClick={() => runDangerous(cmd)}
-                >
-                  {busyAction === cmd.action ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <Icon className="size-4" />
-                  )}
-                  {cmd.title}
-                </Button>
-              );
-            })}
-            <Button
-              variant="outline"
-              className="h-10 justify-start"
-              disabled={!online}
-              onClick={() => setIsPinModalOpen(true)}
-            >
-              <Cpu className="size-4" />
-              Пины GPIO
-            </Button>
-            <Button
-              variant="outline"
-              className="h-10 justify-start"
-              disabled={!online}
-              onClick={() => setIsFileModalOpen(true)}
-            >
-              <FolderOpen className="size-4" />
-              Файлы на устройстве
-            </Button>
-          </div>
-
-          <details className="group/dev rounded-xl border border-border/60">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-              Для разработчиков
-              <ChevronDown
-                className="size-4 text-muted-foreground transition-transform group-open/dev:rotate-180"
-                aria-hidden
-              />
-            </summary>
-            <div className="space-y-4 border-t border-border/60 p-3">
-              <div>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Произвольная команда (JSON в топик{" "}
-                  <code className="font-mono">devices/{device.device_id}/command</code>)
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input
-                    value={custom}
-                    onChange={(e) => setCustom(e.target.value)}
-                    className="h-10 rounded-lg bg-background/60 font-mono text-xs"
-                    spellCheck={false}
-                    placeholder='{ "action": "..." }'
-                    aria-label="JSON команды"
-                  />
-                  <Button
-                    variant="outline"
-                    disabled={!online || busyAction !== null}
-                    onClick={sendCustom}
-                    className="h-10 shrink-0 sm:px-4"
-                  >
-                    <Send className="size-4" />
-                    Отправить
-                  </Button>
-                </div>
-              </div>
-              <CommandsReference />
-            </div>
-          </details>
-
+              {cmd.title}
+            </button>
+          ))}
           {onDelete && (
-            <div className="flex flex-col gap-3 rounded-xl border border-destructive/25 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">
-                Удалить устройство из списка вместе с историей показаний.
-              </p>
-              <Button
-                variant="destructive"
-                className="h-10 shrink-0"
-                disabled={isDeleting}
-                onClick={() => void handleDelete()}
-              >
-                {isDeleting ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Trash2 className="size-4" />
-                )}
-                {isDeleting ? "Удаляем…" : "Удалить устройство"}
-              </Button>
-            </div>
+            <button
+              type="button"
+              className="link-action text-[var(--err)] hover:text-[var(--err)]"
+              disabled={isDeleting}
+              onClick={() => void handleDelete()}
+            >
+              {isDeleting ? "Удаляем…" : "Удалить устройство"}
+            </button>
           )}
         </div>
-      </details>
+
+        <details className="group/dev mt-8">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-base font-semibold [&::-webkit-details-marker]:hidden">
+            Для разработчиков
+            <ChevronDown
+              className="size-4 text-[var(--muted)] transition-transform group-open/dev:rotate-180"
+              aria-hidden
+            />
+          </summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <div>
+              <p className="mb-2 text-sm text-[var(--muted)]">
+                Произвольная команда (JSON в топик{" "}
+                <code className="rounded-[5px] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[0.84em]">
+                  devices/{device.device_id}/command
+                </code>
+                )
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                  className="font-mono text-sm"
+                  spellCheck={false}
+                  placeholder='{ "action": "..." }'
+                  aria-label="JSON команды"
+                />
+                <Button
+                  variant="outline"
+                  disabled={!online || busyAction !== null}
+                  onClick={sendCustom}
+                  className="shrink-0"
+                >
+                  Отправить
+                </Button>
+              </div>
+            </div>
+            <CommandsReference />
+          </div>
+        </details>
+      </Section>
 
       <PinManagerModal
         isOpen={isPinModalOpen}
@@ -731,6 +707,6 @@ function MaintenanceSection({
         isSending={busyAction === "file"}
         latestTelemetry={device.latest}
       />
-    </Card>
+    </>
   );
 }

@@ -1,9 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
 import { EVENT_TYPE_LABELS, type MqttEvent, type MqttEventType } from '@/lib/mqtt-events'
 import { cn } from '@/lib/utils'
 
@@ -17,13 +15,16 @@ type EventFeedProps = {
   loadingMore?: boolean
 }
 
-const TYPE_VARIANT: Record<MqttEventType, 'online' | 'secondary' | 'outline' | 'default' | 'stale'> = {
+const TYPE_VARIANT: Record<
+  MqttEventType,
+  'online' | 'secondary' | 'outline' | 'command' | 'out' | 'faint'
+> = {
   status: 'online',
   telemetry: 'secondary',
   capabilities: 'outline',
-  command: 'default',
-  out: 'stale',
-  other: 'secondary',
+  command: 'command',
+  out: 'out',
+  other: 'faint',
 }
 
 const COLLAPSE_THRESHOLD = 4096
@@ -45,41 +46,37 @@ export function EventFeed({
 
   if (loading && events.length === 0) {
     return (
-      <Card className="border-dashed bg-card/50 shadow-none">
-        <CardContent className="py-16 text-center text-sm text-muted-foreground">
-          Загрузка событий…
-        </CardContent>
-      </Card>
+      <div className="py-16 text-center text-base text-[var(--muted)]">
+        Загрузка событий…
+      </div>
     )
   }
 
   if (filtered.length === 0) {
     return (
-      <Card className="border-dashed bg-card/50 shadow-none">
-        <CardContent className="py-16 text-center">
-          <p className="font-medium text-foreground">Событий пока нет</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Когда через Mosquitto пройдёт MQTT-сообщение, Node-RED запишет его в audit log.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="py-16 text-center">
+        <p className="text-base font-semibold text-[var(--fg)]">Событий пока нет</p>
+        <p className="mx-auto mt-1 max-w-md text-base text-[var(--muted)]">
+          Когда через Mosquitto пройдет MQTT-сообщение, Node-RED запишет его в audit log.
+        </p>
+      </div>
     )
   }
 
   return (
-    <div className="space-y-2">
+    <div>
       {filtered.map((event) => (
         <EventRow key={event.id} event={event} onDeviceClick={onDeviceClick} />
       ))}
       {hasMore && onLoadMore && (
-        <div className="flex justify-center pt-2">
+        <div className="flex justify-center py-5">
           <button
             type="button"
             onClick={onLoadMore}
             disabled={loadingMore}
-            className="rounded-xl border border-border px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground disabled:opacity-50"
+            className="link-action text-base"
           >
-            {loadingMore ? 'Загрузка…' : 'Загрузить ещё'}
+            {loadingMore ? 'Загрузка…' : 'Загрузить еще'}
           </button>
         </div>
       )}
@@ -107,68 +104,67 @@ function EventRow({
   })
 
   return (
-    <Card className="overflow-hidden py-0 shadow-none">
-      <CardContent className="p-0">
-        <div className="flex flex-wrap items-start gap-2 border-b border-border/50 px-3 py-2.5 sm:px-4">
-          <Badge variant={TYPE_VARIANT[event.event_type] ?? 'secondary'}>
-            {EVENT_TYPE_LABELS[event.event_type]}
-          </Badge>
-          {event.device_id && (
-            <button
-              type="button"
-              onClick={() => onDeviceClick(event.device_id!)}
-              className="rounded-md bg-muted/60 px-2 py-0.5 font-mono text-xs text-foreground hover:bg-muted"
-            >
-              {event.device_id}
-            </button>
-          )}
-          <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-            {event.topic}
-          </code>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{time}</span>
-          {event.payload_size > 0 && (
-            <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">
-              {formatBytes(event.payload_size)}
-            </span>
-          )}
-        </div>
-        <div className="px-3 py-2 sm:px-4">
-          {large && !expanded ? (
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <ChevronRight className="size-3.5" />
-              Payload {formatBytes(event.payload_size)} — нажмите, чтобы развернуть
-            </button>
-          ) : (
-            <>
-              {large && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded(false)}
-                  className="mb-1 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <ChevronDown className="size-3.5" />
-                  Свернуть
-                </button>
-              )}
-              {showPayload && (
-                <pre
-                  className={cn(
-                    'overflow-x-auto rounded-lg bg-muted/40 p-2.5 font-mono text-[11px] leading-relaxed text-foreground/90',
-                    large && 'max-h-96',
-                  )}
-                >
-                  {payloadText}
-                </pre>
-              )}
-            </>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <article className="py-4 sm:py-[18px]">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-[15px]">
+        <Badge variant={TYPE_VARIANT[event.event_type] ?? 'secondary'}>
+          {EVENT_TYPE_LABELS[event.event_type]}
+        </Badge>
+        {event.device_id && (
+          <button
+            type="button"
+            onClick={() => onDeviceClick(event.device_id!)}
+            className="link-action font-mono text-sm"
+          >
+            {event.device_id}
+          </button>
+        )}
+        <code className="min-w-0 flex-1 basis-[200px] break-words font-mono text-sm text-[var(--muted)]">
+          {event.topic}
+        </code>
+        {event.payload_size > 0 && (
+          <span className="shrink-0 text-[13px] tabular-nums text-[var(--faint)]">
+            {formatBytes(event.payload_size)}
+          </span>
+        )}
+        <span className="shrink-0 text-sm tabular-nums text-[var(--muted)] sm:ml-auto">
+          {time}
+        </span>
+      </div>
+
+      <div className="mt-2.5">
+        {large && !expanded ? (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="link-action text-sm"
+          >
+            Payload {formatBytes(event.payload_size)} — развернуть
+          </button>
+        ) : (
+          <>
+            {large && (
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="link-action mb-1.5 text-sm"
+              >
+                Свернуть
+              </button>
+            )}
+            {showPayload && (
+              <pre
+                className={cn(
+                  'overflow-x-auto whitespace-pre rounded-lg bg-[var(--code-bg)] px-4 py-3 font-mono text-[13px] leading-[1.55] text-[var(--fg)]',
+                  large && 'max-h-96',
+                )}
+              >
+                {payloadText}
+              </pre>
+            )}
+          </>
+        )}
+      </div>
+    </article>
   )
 }
 

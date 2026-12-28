@@ -4,14 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { RefreshCw } from 'lucide-react'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { EventFeed } from '@/components/traffic/event-feed'
 import { EventFilters } from '@/components/traffic/event-filters'
 import { TrafficStatsBar } from '@/components/traffic/traffic-stats-bar'
 import { createClient } from '@/lib/supabase/client'
 import type { MqttEvent, MqttEventType } from '@/lib/mqtt-events'
 import type { Device } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json())
 
@@ -45,6 +44,7 @@ export function TrafficDashboard() {
   const [events, setEvents] = useState<MqttEvent[]>([])
   const [hasMore, setHasMore] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
   const seenIds = useRef(new Set<number>())
 
   const eventsUrl = buildEventsUrl({ deviceId, eventType })
@@ -79,6 +79,7 @@ export function TrafficDashboard() {
     seenIds.current = new Set(eventsData.events.map((e) => e.id))
     setEvents(eventsData.events)
     setHasMore(eventsData.events.length >= 100)
+    setUpdatedAt(new Date())
   }, [eventsData])
 
   useEffect(() => {
@@ -99,6 +100,7 @@ export function TrafficDashboard() {
           if (seenIds.current.has(row.id)) return
           seenIds.current.add(row.id)
           setEvents((prev) => [row, ...prev].slice(0, MAX_EVENTS))
+          setUpdatedAt(new Date())
         },
       )
       .subscribe()
@@ -141,58 +143,84 @@ export function TrafficDashboard() {
     setTopicSearch('')
   }, [])
 
+  const updatedTime = updatedAt?.toLocaleTimeString('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
+
   return (
-    <DashboardShell
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => mutateEvents()}
-          aria-label="Обновить"
-          className="h-9 px-2.5 text-muted-foreground hover:text-foreground"
-        >
-          <RefreshCw className={`size-3.5 ${eventsLoading ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">Обновить</span>
-        </Button>
-      }
-    >
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
-        <div className="mb-6">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Мониторинг
-          </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            MQTT-трафик
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Live-лента всех сообщений через Mosquitto · {paused ? 'пауза' : 'live'}
-          </p>
+    <DashboardShell>
+      <main className="mx-auto w-full max-w-[1160px] px-5 pb-12 pt-2 sm:px-12 sm:pt-3">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-7">
+          <div>
+            <h1 className="text-[31px] font-bold leading-[1.08] tracking-[-0.028em] sm:text-[44px] sm:leading-[1.06]">
+              MQTT-трафик
+            </h1>
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-[var(--muted)]">
+              <span
+                aria-hidden
+                className={cn(
+                  'size-2 rounded-full',
+                  paused ? 'bg-[var(--faint)]' : 'bg-[var(--ok)]',
+                )}
+              />
+              <span>Live-лента всех сообщений через Mosquitto</span>
+              <span className="text-[var(--faint)]">·</span>
+              <span>{paused ? 'пауза' : 'live'}</span>
+              {updatedTime && (
+                <>
+                  <span className="text-[var(--faint)]">·</span>
+                  <span>обновлено {updatedTime}</span>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-[22px] gap-y-2 text-base">
+            <button
+              type="button"
+              className="link-action"
+              onClick={() => void mutateEvents()}
+              aria-label="Обновить"
+            >
+              <RefreshCw
+                className={cn('mr-1 size-3.5', eventsLoading && 'animate-spin')}
+                aria-hidden
+              />
+              Обновить
+            </button>
+            <button
+              type="button"
+              className="link-action"
+              onClick={() => setPaused((v) => !v)}
+            >
+              {paused ? 'Продолжить' : 'Пауза'}
+            </button>
+          </div>
         </div>
 
-        <div className="mb-6">
-          <TrafficStatsBar stats={statsData ?? null} loading={statsLoading} />
-        </div>
+        <TrafficStatsBar stats={statsData ?? null} loading={statsLoading} />
 
         {eventsError && (
-          <Card className="mb-6 border-destructive/20 bg-destructive/10">
-            <CardContent className="flex px-4 py-3 text-sm text-destructive">
-              Не удалось загрузить события. Проверьте, что применена миграция{' '}
-              <code className="mx-1">004_mqtt_events.sql</code>.
-            </CardContent>
-          </Card>
+          <div
+            role="alert"
+            className="mt-7 rounded-lg bg-[var(--surface)] px-4 py-3.5 text-base text-[var(--err)]"
+          >
+            Не удалось загрузить события. Проверьте, что применена миграция{' '}
+            <code className="font-mono text-sm">004_mqtt_events.sql</code>.
+          </div>
         )}
 
-        <div className="mb-4">
+        <div className="mb-2 mt-8">
           <EventFilters
             deviceId={deviceId}
             eventType={eventType}
             topicSearch={topicSearch}
-            paused={paused}
             deviceOptions={deviceOptions}
             onDeviceChange={setDeviceId}
             onEventTypeChange={setEventType}
             onTopicSearchChange={setTopicSearch}
-            onPausedChange={setPaused}
             onClearFilters={clearFilters}
           />
         </div>

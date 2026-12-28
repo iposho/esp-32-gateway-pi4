@@ -1,20 +1,20 @@
-"use client";
+'use client'
 
-import Link from "next/link";
-import { ArrowDown, ArrowUp, Camera, ChevronRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { DeviceStatusBar } from "./device-status-bar";
+import Link from 'next/link'
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Metric } from '@/components/ui/metric'
+import { DeviceStatusBar } from './device-status-bar'
 import {
   DeviceControls,
   getUserCommands,
   type SendCommand,
-} from "./device-controls";
-import { getDashboardMetrics, hasCameraMetrics } from "@/lib/metrics";
-import type { Device, Telemetry } from "@/lib/types";
-import { cn } from "@/lib/utils";
+} from './device-controls'
+import { getDashboardMetrics, hasCameraMetrics } from '@/lib/metrics'
+import type { Device, Telemetry } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
-type DeviceWithLatest = Device & { latest: Telemetry | null };
+type DeviceWithLatest = Device & { latest: Telemetry | null }
 
 /**
  * Карточка устройства на главной: название, статус словами, главные
@@ -26,56 +26,58 @@ export function DeviceCard({
   onCommand,
   reorder,
 }: {
-  device: DeviceWithLatest;
-  onCommand: SendCommand;
+  device: DeviceWithLatest
+  onCommand: SendCommand
   /** Режим «Изменить порядок»: вместо перехода — стрелки вверх/вниз */
   reorder?: {
-    canMoveUp: boolean;
-    canMoveDown: boolean;
-    disabled: boolean;
-    onMove: (direction: -1 | 1) => void;
-  };
+    canMoveUp: boolean
+    canMoveDown: boolean
+    disabled: boolean
+    onMove: (direction: -1 | 1) => void
+  }
 }) {
-  const online = device.is_online;
-  const payload = device.latest?.payload ?? {};
-  const detailHref = `/dashboard/devices/${encodeURIComponent(device.device_id)}`;
+  const online = device.is_online
+  const payload = device.latest?.payload ?? {}
+  const detailHref = `/dashboard/devices/${encodeURIComponent(device.device_id)}`
 
   // Состояние переключателей видно по самим переключателям — не дублируем в показаниях
   const toggleActions = new Set(
     getUserCommands(device)
-      .filter((c) => c.type === "toggle")
+      .filter((c) => c.type === 'toggle')
       .slice(0, 3)
       .map((c) => c.action),
-  );
+  )
   const metrics = getDashboardMetrics(device.metadata, payload).filter(
     (m) =>
       !toggleActions.has(m.def.key) && m.value !== undefined && m.value !== null,
-  );
-  const hasPhoto = hasCameraMetrics(payload) && Boolean(payload.last_photo_url);
+  )
+  const hasPhoto = hasCameraMetrics(payload) && Boolean(payload.last_photo_url)
 
   return (
-    <Card
+    <article
       className={cn(
-        "group/card relative flex h-full flex-col gap-4 overflow-hidden border-border/70 bg-card/70 p-4 backdrop-blur-xl sm:p-5",
-        "motion-safe:transition-[box-shadow,border-color,transform] motion-safe:duration-200",
-        !reorder &&
-          "hover:border-primary/30 hover:shadow-lg motion-safe:hover:-translate-y-0.5",
-        !online && "bg-card/45",
+        'relative flex min-w-0 flex-col gap-4',
+        !online && 'text-[var(--muted)]',
       )}
     >
       {!reorder && (
         <Link
           href={detailHref}
-          className="absolute inset-0 z-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50"
+          className="absolute inset-0 z-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--link)]"
           aria-label={`Открыть «${device.name}»`}
         />
       )}
 
       <div className="pointer-events-none relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold tracking-tight">
+          <h2
+            className={cn(
+              'truncate text-[24px] font-bold leading-[1.1] tracking-[-0.022em] sm:text-[28px]',
+              online ? 'text-[var(--fg)]' : 'text-[var(--muted)]',
+            )}
+          >
             {device.name}
-          </h3>
+          </h2>
           <DeviceStatusBar
             className="mt-1"
             online={online}
@@ -83,7 +85,7 @@ export function DeviceCard({
             payload={payload}
           />
         </div>
-        {reorder ? (
+        {reorder && (
           <div className="pointer-events-auto relative z-10 flex shrink-0 gap-1">
             <Button
               variant="outline"
@@ -92,7 +94,7 @@ export function DeviceCard({
               onClick={() => reorder.onMove(-1)}
               aria-label={`Поднять «${device.name}» выше`}
             >
-              <ArrowUp className="size-3.5" />
+              <ArrowUp />
             </Button>
             <Button
               variant="outline"
@@ -101,46 +103,14 @@ export function DeviceCard({
               onClick={() => reorder.onMove(1)}
               aria-label={`Опустить «${device.name}» ниже`}
             >
-              <ArrowDown className="size-3.5" />
+              <ArrowDown />
             </Button>
           </div>
-        ) : (
-          <ChevronRight
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover/card:translate-x-0.5 group-hover/card:text-foreground"
-            aria-hidden
-          />
         )}
       </div>
 
-      {metrics.length > 0 && (
-        <dl
-          className={cn(
-            "pointer-events-none relative grid grid-cols-2 gap-x-4 gap-y-3",
-            !online && "opacity-60",
-          )}
-        >
-          {metrics.map((metric) => {
-            const Icon = metric.icon;
-            return (
-              <div key={metric.def.key} className="min-w-0">
-                <dt className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                  <Icon className="size-3 shrink-0" aria-hidden />
-                  {metric.label}
-                </dt>
-                <dd
-                  className="mt-0.5 truncate text-lg font-semibold tabular-nums tracking-tight"
-                  title={metric.formatted}
-                >
-                  {metric.formatted}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      )}
-
       {hasPhoto && (
-        <div className="pointer-events-none relative overflow-hidden rounded-xl border border-border/60 bg-muted/40">
+        <div className="pointer-events-none relative overflow-hidden rounded-[10px] bg-[var(--surface)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`/api/devices/${encodeURIComponent(device.device_id)}/camera?t=${device.latest?.created_at ?? ""}`}
@@ -150,18 +120,48 @@ export function DeviceCard({
             className="aspect-video w-full object-cover"
             loading="lazy"
           />
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-md bg-background/80 px-1.5 py-0.5 text-[11px] text-muted-foreground backdrop-blur-sm">
-            <Camera className="size-3" aria-hidden />
-            Последний снимок
-          </span>
         </div>
       )}
 
-      {!reorder && (
-        <div className="mt-auto">
-          <DeviceControls device={device} onCommand={onCommand} variant="card" />
+      {metrics.length > 0 && (
+        <div className="pointer-events-none relative grid grid-cols-2 gap-x-6 gap-y-4">
+          {metrics.map((metric) => (
+            <Metric
+              key={metric.def.key}
+              size="card"
+              muted={!online}
+              label={metric.label}
+              value={metric.formatted}
+            />
+          ))}
         </div>
       )}
-    </Card>
-  );
+
+      <div className="pointer-events-none relative z-10 mt-auto">
+        {online ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            {!reorder && (
+              <div className="pointer-events-auto">
+                <DeviceControls device={device} onCommand={onCommand} variant="card" />
+              </div>
+            )}
+            {!reorder && (
+              <Link
+                href={detailHref}
+                className="pointer-events-auto relative z-10 ml-auto inline-flex min-h-11 items-center gap-1 text-[15px]"
+              >
+                Открыть
+                <ChevronRight className="size-3.5" aria-hidden />
+              </Link>
+            )}
+          </div>
+        ) : (
+          <p className="text-[15px] leading-snug text-[var(--muted)]">
+            Устройство не на связи — управление недоступно. Последние показания
+            сохранены.
+          </p>
+        )}
+      </div>
+    </article>
+  )
 }

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2, Play, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { playSignalInBrowser } from "@/lib/sound-synth";
 import {
-  getCommandIcon,
   getRangeBounds,
   getRangeState,
   getSelectState,
@@ -25,7 +26,7 @@ export type SendCommand = (
 ) => Promise<void>;
 
 /**
- * Сколько ждём подтверждения от устройства (новой телеметрии).
+ * Сколько ждем подтверждения от устройства (новой телеметрии).
  *
  * Должно быть больше периода плановой телеметрии устройства (10 с), иначе
  * таймаут истекает раньше, чем приходит следующая посылка, и UI ругается на
@@ -87,7 +88,7 @@ export function useDeviceCommands(
 
   // Подтверждение по телеметрии.
   // `pending` в зависимостях обязателен: ответ устройства может прийти
-  // раньше, чем состояние попадёт в этот рендер, и без него команда не
+  // раньше, чем состояние попадет в этот рендер, и без него команда не
   // перепроверяется до следующего опроса (а то и вовсе).
   useEffect(() => {
     setPending((prev) => {
@@ -105,7 +106,7 @@ export function useDeviceCommands(
   }, [pending, isConfirmed, flashDone]);
 
   // Таймаут: устройство не ответило.
-  // Перед тем как показывать предупреждение, ещё раз проверяем свежие
+  // Перед тем как показывать предупреждение, еще раз проверяем свежие
   // данные: телеметрия могла прийти, пока команда ждала своей очереди
   // в медленном опросе.
   useEffect(() => {
@@ -172,7 +173,7 @@ export function getUserCommands(device: Device): CommandDef[] {
   );
 }
 
-/** Единица для range: из команды или из формата одноимённой метрики */
+/** Единица для range: из команды или из формата одноименной метрики */
 function rangeUnit(device: Device, cmd: CommandDef): string {
   if (cmd.unit) return cmd.unit;
   const metric = device.metadata?.metrics?.find((m) => m.key === cmd.action);
@@ -184,14 +185,14 @@ function StatusMark({ pending, done }: { pending: boolean; done: boolean }) {
   if (pending) {
     return (
       <Loader2
-        className="size-3.5 shrink-0 text-muted-foreground motion-safe:animate-spin"
+        className="size-3.5 shrink-0 text-[var(--muted)] motion-safe:animate-spin"
         aria-label="Отправляется"
       />
     );
   }
   if (done) {
     return (
-      <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+      <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-[var(--ok)]">
         <Check className="size-3.5" aria-hidden />
         Готово
       </span>
@@ -227,10 +228,42 @@ export function DeviceControls({
 
   if (commands.length === 0) return null;
 
+  if (variant === "card") {
+    return (
+      <div className="flex flex-wrap items-center gap-x-[22px] gap-y-0">
+        {commands.map((cmd) => {
+          if (cmd.type !== "toggle") return null;
+          const p = pending[cmd.action];
+          const isPending = Boolean(p);
+          const isDone = Boolean(done[cmd.action]);
+          const current = getToggleState(payload, cmd.action) ?? false;
+          const shown =
+            typeof p?.desired === "boolean" ? p.desired : current;
+          return (
+            <div
+              key={cmd.action}
+              className="flex min-h-11 items-center gap-2 text-[15px]"
+            >
+              <span className={shown ? "text-[var(--fg)]" : "text-[var(--muted)]"}>
+                {cmd.title}
+              </span>
+              <StatusMark pending={isPending} done={isDone} />
+              <Switch
+                checked={shown}
+                disabled={!online || isPending}
+                onCheckedChange={(next) => void send(cmd, next)}
+                aria-label={`${cmd.title}: ${shown ? "выключить" : "включить"}`}
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
-    <div className="divide-y divide-border/60">
+    <div className="flex flex-col gap-2">
       {commands.map((cmd) => {
-        const Icon = getCommandIcon(cmd.icon);
         const p = pending[cmd.action];
         const isPending = Boolean(p);
         const isDone = Boolean(done[cmd.action]);
@@ -242,12 +275,10 @@ export function DeviceControls({
           return (
             <ToggleRow
               key={cmd.action}
-              icon={<Icon className="size-4" aria-hidden />}
               title={cmd.title}
-              description={variant === "full" ? cmd.description : undefined}
+              description={cmd.description}
               checked={shown}
               disabled={!online || isPending}
-              compact={variant === "card"}
               status={<StatusMark pending={isPending} done={isDone} />}
               onChange={(next) => void send(cmd, next)}
             />
@@ -259,7 +290,6 @@ export function DeviceControls({
             <RangeRow
               key={cmd.action}
               cmd={cmd}
-              icon={<Icon className="size-4" aria-hidden />}
               unit={rangeUnit(device, cmd)}
               value={
                 typeof p?.desired === "number"
@@ -282,7 +312,6 @@ export function DeviceControls({
             <SelectRow
               key={cmd.action}
               cmd={cmd}
-              icon={<Icon className="size-4" aria-hidden />}
               value={shownVal}
               volume={currentVol}
               disabled={!online || isPending}
@@ -308,7 +337,6 @@ export function DeviceControls({
             <TextRow
               key={cmd.action}
               cmd={cmd}
-              icon={<Icon className="size-4" aria-hidden />}
               value={current === undefined ? undefined : String(current)}
               disabled={!online || isPending}
               status={<StatusMark pending={isPending} done={isDone} />}
@@ -320,19 +348,14 @@ export function DeviceControls({
         return (
           <div
             key={cmd.action}
-            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            className="flex flex-col gap-3 py-2 sm:flex-row sm:items-center sm:justify-between"
           >
-            <RowLabel
-              icon={<Icon className="size-4" aria-hidden />}
-              title={cmd.title}
-              description={cmd.description}
-            />
-            <div className="flex items-center gap-2">
+            <RowLabel title={cmd.title} description={cmd.description} />
+            <div className="flex shrink-0 items-center gap-2">
               <StatusMark pending={isPending} done={isDone} />
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 px-3"
                 disabled={!online || isPending}
                 onClick={() => void send(cmd)}
               >
@@ -347,79 +370,49 @@ export function DeviceControls({
 }
 
 function RowLabel({
-  icon,
   title,
   description,
-  compact,
 }: {
-  icon: React.ReactNode;
   title: string;
   description?: string;
-  compact?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground",
-          compact ? "size-8" : "size-9",
-        )}
-      >
-        {icon}
+    <span className="min-w-0">
+      <span className="block text-[17px] font-semibold leading-snug text-[var(--fg)]">
+        {title}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-medium text-foreground">
-          {title}
+      {description && (
+        <span className="mt-0.5 block text-sm leading-snug text-[var(--muted)]">
+          {description}
         </span>
-        {description && (
-          <span className="block truncate text-xs text-muted-foreground">
-            {description}
-          </span>
-        )}
-      </span>
-    </div>
+      )}
+    </span>
   );
 }
 
 function ToggleRow({
-  icon,
   title,
   description,
   checked,
   disabled,
-  compact,
   status,
   onChange,
 }: {
-  icon: React.ReactNode;
   title: string;
   description?: string;
   checked: boolean;
   disabled: boolean;
-  compact?: boolean;
   status: React.ReactNode;
   onChange: (next: boolean) => void;
 }) {
   return (
-    <div
-      className={cn(
-        "relative z-10 flex items-center justify-between gap-3",
-        compact ? "py-2 first:pt-0 last:pb-0" : "py-3 first:pt-0 last:pb-0",
-      )}
-    >
-      <RowLabel
-        icon={icon}
-        title={title}
-        description={description}
-        compact={compact}
-      />
+    <div className="flex min-h-11 items-center justify-between gap-4 py-1">
+      <RowLabel title={title} description={description} />
       <div className="flex shrink-0 items-center gap-2">
         {status}
-        {!compact && (
-          <span className="hidden w-12 text-right text-xs text-muted-foreground sm:inline">
-            {checked ? "Вкл" : "Выкл"}
-          </span>
-        )}
+        <span className="hidden w-12 text-right text-sm text-[var(--muted)] sm:inline">
+          {checked ? "Вкл" : "Выкл"}
+        </span>
         <Switch
           checked={checked}
           disabled={disabled}
@@ -433,7 +426,6 @@ function ToggleRow({
 
 function RangeRow({
   cmd,
-  icon,
   unit,
   value,
   disabled,
@@ -441,7 +433,6 @@ function RangeRow({
   onCommit,
 }: {
   cmd: CommandDef;
-  icon: React.ReactNode;
   unit: string;
   value: number | undefined;
   disabled: boolean;
@@ -467,12 +458,12 @@ function RangeRow({
   }
 
   return (
-    <div className="py-3 first:pt-0 last:pb-0">
+    <div className="py-2">
       <div className="flex items-center justify-between gap-3">
-        <RowLabel icon={icon} title={cmd.title} description={cmd.description} />
+        <RowLabel title={cmd.title} description={cmd.description} />
         <div className="flex shrink-0 items-center gap-2">
           {status}
-          <span className="min-w-12 text-right text-sm font-semibold tabular-nums">
+          <span className="min-w-12 text-right text-[17px] font-semibold tabular-nums text-[var(--fg)]">
             {value === undefined && draft === null ? "—" : shown}
             {unit && (value !== undefined || draft !== null) ? ` ${unit}` : ""}
           </span>
@@ -487,7 +478,7 @@ function RangeRow({
         disabled={disabled}
         onChange={(e) => change(Number(e.target.value))}
         aria-label={cmd.title}
-        className="mt-3 h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+        className="range-input mt-0.5 w-full"
       />
     </div>
   );
@@ -496,14 +487,12 @@ function RangeRow({
 /** Текстовое поле + «Сохранить»; пустая строка тоже отправляется (очистка значения) */
 function TextRow({
   cmd,
-  icon,
   value,
   disabled,
   status,
   onSubmit,
 }: {
   cmd: CommandDef;
-  icon: React.ReactNode;
   value: string | undefined;
   disabled: boolean;
   status: React.ReactNode;
@@ -520,11 +509,11 @@ function TextRow({
   }
 
   return (
-    <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-      <RowLabel icon={icon} title={cmd.title} description={cmd.description} />
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+    <div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <RowLabel title={cmd.title} description={cmd.description} />
+      <div className="flex shrink-0 items-center gap-2">
         {status}
-        <input
+        <Input
           type="text"
           value={shown}
           disabled={disabled}
@@ -535,13 +524,12 @@ function TextRow({
             if (e.key === "Enter") submit();
           }}
           aria-label={cmd.title}
-          className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:w-52"
+          className="w-full sm:w-52"
         />
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="h-9 px-3"
           disabled={disabled || !dirty}
           onClick={submit}
         >
@@ -554,7 +542,6 @@ function TextRow({
 
 function SelectRow({
   cmd,
-  icon,
   value,
   volume = 80,
   disabled,
@@ -563,7 +550,6 @@ function SelectRow({
   onPlayDevice,
 }: {
   cmd: CommandDef;
-  icon: React.ReactNode;
   value: number | string | undefined;
   volume?: number;
   disabled: boolean;
@@ -583,11 +569,11 @@ function SelectRow({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-      <RowLabel icon={icon} title={cmd.title} description={cmd.description} />
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+    <div className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <RowLabel title={cmd.title} description={cmd.description} />
+      <div className="flex shrink-0 items-center gap-2">
         {status}
-        <select
+        <Select
           value={currentStr}
           disabled={disabled || options.length === 0}
           onChange={(e) => {
@@ -596,7 +582,7 @@ function SelectRow({
             onChange(matched ? matched.value : raw);
           }}
           aria-label={cmd.title}
-          className="select-chevron h-9 rounded-md border border-input bg-background py-1 pl-2.5 pr-8 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="sm:w-auto sm:min-w-44"
         >
           {options.length === 0 && <option value="">Нет вариантов</option>}
           {options.map((opt) => (
@@ -604,30 +590,31 @@ function SelectRow({
               {opt.label}
             </option>
           ))}
-        </select>
+        </Select>
         {cmd.action === "sound_signal" && (
           <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="outline"
-              size="icon"
-              className={cn("size-9 shrink-0", playingBrowser && "text-primary")}
+              size="icon-sm"
+              className={cn(playingBrowser && "text-[var(--link)]")}
               title="Прослушать в браузере"
+              aria-label="Прослушать в браузере"
               onClick={handlePlayBrowser}
             >
-              <Play className={cn("size-4", playingBrowser && "fill-current")} />
+              <Play className={cn(playingBrowser && "fill-current")} />
             </Button>
             {onPlayDevice && (
               <Button
                 type="button"
                 variant="outline"
-                size="icon"
-                className="size-9 shrink-0"
+                size="icon-sm"
                 disabled={disabled}
                 title="Тест на динамике ESP32"
+                aria-label="Тест на динамике ESP32"
                 onClick={() => onPlayDevice(value ?? 0)}
               >
-                <Volume2 className="size-4" />
+                <Volume2 />
               </Button>
             )}
           </div>

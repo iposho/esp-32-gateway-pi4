@@ -23,7 +23,7 @@ export const REGION_SPECIES: KnownSpecies[] = [
   { ru: 'Щегол', latin: 'Carduelis carduelis', aliases: ['Черноголовый щегол', 'Обыкновенный щегол'] },
   { ru: 'Зеленушка', latin: 'Chloris chloris', aliases: ['Обыкновенная зеленушка', 'Carduelis chloris'] },
   { ru: 'Канареечный вьюрок', latin: 'Serinus serinus', aliases: ['Европейский вьюрок'] },
-  { ru: 'Чёрный дрозд', latin: 'Turdus merula', aliases: ['Дрозд чёрный'] },
+  { ru: 'Черный дрозд', latin: 'Turdus merula', aliases: ['Дрозд черный'] },
   { ru: 'Зарянка', latin: 'Erithacus rubecula', aliases: ['Малиновка'] },
   { ru: 'Обыкновенный скворец', latin: 'Sturnus vulgaris', aliases: ['Скворец'] },
   { ru: 'Сирийский дятел', latin: 'Dendrocopos syriacus' },

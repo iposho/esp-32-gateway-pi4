@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { Check, ChevronRight, Loader2, Pencil, X } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Metric } from "@/components/ui/metric";
 import type { BirdAiUsage } from "@/lib/bird-ai-usage";
 import type { BirdScheduleState } from "@/app/api/birdfeeder/schedule/route";
 import {
@@ -47,126 +47,116 @@ export function BirdAiUsageSection() {
   );
 
   return (
-    <Card className="bg-card/75 p-4 sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-tight">
-          Распознавание птиц
-        </h2>
-        {data?.enabled && (
-          <span className="truncate text-xs text-muted-foreground">
-            {data.model}
-          </span>
-        )}
-      </div>
-
+    <div>
       {isLoading && (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        <Loader2 className="size-4 animate-spin text-[var(--muted)]" aria-hidden />
       )}
       {error && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-[var(--muted)]">
           Не удалось загрузить расход: {(error as Error).message}
         </p>
       )}
       {data && !data.enabled && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base leading-relaxed text-[var(--muted)]">
           Выключено: нет AI_GATEWAY_API_KEY. Визиты считает детектор движения
           камеры.
         </p>
       )}
 
       {data?.enabled && (
-        <div className="space-y-4">
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div>
+          {data.model && (
+            <p className="mb-4 text-sm text-[var(--muted)]">Модель: {data.model}</p>
+          )}
+          <div className="grid grid-cols-2 gap-x-7 gap-y-5 sm:grid-cols-3">
             <BudgetTile usage={data} onSaved={() => void mutate()} />
-            <Tile
+            <Metric
               label="Сегодня"
               value={usd(data.today.spentUsd)}
-              hint={`${data.today.calls} из ${data.dailyLimit} вызовов`}
+              note={`${data.today.calls} из ${data.dailyLimit} вызовов`}
             />
-            <Tile label="Снимок в среднем" value={usd(data.avgPhotoUsd)} />
-            <Tile label="За 7 дней" value={usd(data.last7Usd)} />
-            <Tile
+            <Metric label="Снимок в среднем" value={usd(data.avgPhotoUsd)} />
+            <Metric label="За 7 дней" value={usd(data.last7Usd)} />
+            <Metric
               label="За 30 дней"
               value={usd(data.last30Usd)}
-              hint={
+              note={
                 data.requests30 !== null
                   ? `${data.requests30} вызовов`
                   : undefined
               }
             />
-            <Tile
+            <Metric
               label="Кредиты команды"
               value={usd(data.balanceUsd)}
-              hint={`потрачено всего ${usd(data.totalUsedUsd)}`}
+              note={`потрачено всего ${usd(data.totalUsedUsd)}`}
             />
-          </dl>
+          </div>
 
           <BirdAiScheduleSection />
 
           <Link
             href="/dashboard/birdfeeder/labels"
-            className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-3 py-2.5 text-sm transition-colors hover:bg-muted/60"
+            className="group mt-8 flex min-h-11 items-center justify-between gap-4 py-2 text-fg no-underline"
           >
             <span>
-              <span className="font-medium">Разметка снимков</span>
-              <span className="block text-xs text-muted-foreground">
+              <span className="text-[19px] font-semibold text-[var(--fg)] underline decoration-[color-mix(in_srgb,currentColor_32%,transparent)] underline-offset-[0.25em] group-hover:text-[var(--link-hover)]">
+                Разметка снимков
+              </span>
+              <span className="mt-1 block text-[15px] text-[var(--muted)]">
                 Ответить «птица или нет» по архиву и проверить модель
               </span>
             </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <ChevronRight
+              className="size-[18px] shrink-0 text-[var(--muted)]"
+              aria-hidden
+            />
           </Link>
 
           {data.days.length > 0 && (
-            <div>
-              <h3 className="mb-2 text-xs font-medium text-muted-foreground">
-                По дням (UTC, отчёт Gateway)
+            <div className="mt-8">
+              <h3 className="mb-3 text-sm font-semibold text-[var(--muted)]">
+                По дням (UTC, отчет Gateway)
               </h3>
-              <table className="w-full text-sm tabular-nums">
-                <tbody>
-                  {data.days.slice(0, 7).map((d) => (
-                    <tr key={d.day} className="border-t border-border/50">
-                      <td className="py-1.5 text-muted-foreground">{d.day}</td>
-                      <td className="py-1.5 text-right text-muted-foreground">
-                        {d.requests} выз.
-                      </td>
-                      <td className="py-1.5 pl-4 text-right font-medium">
-                        {usd(d.costUsd)}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[18rem] border-collapse text-left text-[15px] tabular-nums sm:text-base">
+                  <thead>
+                    <tr>
+                      <th className="border-b border-[var(--line)] pb-2 pr-5 text-sm font-semibold text-[var(--muted)]">
+                        День
+                      </th>
+                      <th className="border-b border-[var(--line)] pb-2 pr-5 text-right text-sm font-semibold text-[var(--muted)]">
+                        Вызовы
+                      </th>
+                      <th className="border-b border-[var(--line)] pb-2 text-right text-sm font-semibold text-[var(--muted)]">
+                        Расход
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.days.slice(0, 7).map((d) => (
+                      <tr key={d.day}>
+                        <td className="py-2 pr-5 text-[var(--muted)]">{d.day}</td>
+                        <td className="py-2 pr-5 text-right text-[var(--muted)]">
+                          {d.requests} выз.
+                        </td>
+                        <td className="py-2 text-right font-semibold">
+                          {usd(d.costUsd)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
           {data.errors.length > 0 && (
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-4 text-sm text-[var(--muted)]">
               {data.errors.join(" · ")}
             </p>
           )}
         </div>
-      )}
-    </Card>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <div className="min-w-0 rounded-xl bg-muted/40 px-3 py-2.5">
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-base font-semibold tabular-nums">
-        {value}
-      </dd>
-      {hint && (
-        <dd className="truncate text-xs text-muted-foreground">{hint}</dd>
       )}
     </div>
   );
@@ -182,7 +172,7 @@ function formatDate(iso: string): string {
 }
 
 /**
- * Остаток кормушки: вписывается вручную (сколько кредитов сейчас на неё
+ * Остаток кормушки: вписывается вручную (сколько кредитов сейчас на нее
  * выделено), дальше из него вычитается расход модели. Пока не вписан —
  * показываем кредиты всей команды Vercel.
  */
@@ -217,7 +207,7 @@ function BudgetTile({
       setEditing(false);
       onSaved();
       toast.success(
-        amountUsd === null ? "Остаток сброшен" : "Остаток сохранён",
+        amountUsd === null ? "Остаток сброшен" : "Остаток сохранен",
       );
     } catch (e) {
       toast.error(`Не удалось сохранить: ${(e as Error).message}`);
@@ -238,16 +228,18 @@ function BudgetTile({
 
   if (editing) {
     return (
-      // <dl> допускает только <div> группы: форма — внутри
-      <div className="col-span-2 min-w-0 rounded-xl bg-muted/40 px-3 py-2.5 sm:col-span-1">
-        <form onSubmit={submit}>
+      <div className="col-span-2 min-w-0 sm:col-span-1">
+        <form
+          onSubmit={submit}
+          className="rounded-lg bg-[var(--surface)] p-3"
+        >
           <label
             htmlFor="bird-ai-budget"
-            className="block truncate text-xs text-muted-foreground"
+            className="block text-sm text-[var(--muted)]"
           >
             Сколько осталось, $
           </label>
-          <div className="mt-1 flex items-center gap-1">
+          <div className="mt-1.5 flex items-center gap-1.5">
             <Input
               id="bird-ai-budget"
               inputMode="decimal"
@@ -255,44 +247,38 @@ function BudgetTile({
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               disabled={saving}
-              className="h-8 min-w-0 tabular-nums"
+              className="min-w-0 tabular-nums"
             />
             <Button
               type="submit"
-              size="icon"
-              variant="ghost"
-              className="size-8 shrink-0"
+              variant="outline"
+              size="sm"
               disabled={saving}
-              aria-label="Сохранить"
+              className="shrink-0 px-3"
             >
-              {saving ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Check className="size-4" />
-              )}
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-8 shrink-0"
-              disabled={saving}
-              onClick={() => setEditing(false)}
-              aria-label="Отмена"
-            >
-              <X className="size-4" />
+              {saving ? <Loader2 className="size-4 animate-spin" /> : "Сохранить"}
             </Button>
           </div>
-          {budget && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4">
             <button
               type="button"
               disabled={saving}
-              onClick={() => void save(null)}
-              className="mt-1 text-xs text-muted-foreground underline-offset-2 hover:underline"
+              onClick={() => setEditing(false)}
+              className="link-action text-sm"
             >
-              Показывать кредиты команды
+              Отмена
             </button>
-          )}
+            {budget && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void save(null)}
+                className="link-action text-sm"
+              >
+                Показывать кредиты команды
+              </button>
+            )}
+          </div>
         </form>
       </div>
     );
@@ -306,33 +292,33 @@ function BudgetTile({
   ].filter(Boolean);
 
   return (
-    <div className="group relative min-w-0 rounded-xl bg-muted/40 px-3 py-2.5">
-      <dt className="truncate pr-7 text-xs text-muted-foreground">Остаток</dt>
-      <dd className="mt-0.5 truncate text-base font-semibold tabular-nums">
+    <div className="min-w-0">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-sm leading-snug text-[var(--muted)]">Остаток</span>
+        <button
+          type="button"
+          onClick={startEdit}
+          className="link-action text-sm"
+          aria-label="Изменить остаток"
+        >
+          Изменить
+        </button>
+      </span>
+      <span className="mt-1 block break-words text-[30px] font-semibold leading-[1.05] tracking-[-0.025em] tabular-nums">
         {usd(budget?.remainingUsd ?? usage.balanceUsd)}
-      </dd>
+      </span>
       {hints.map((h) => (
-        <dd key={h} className="truncate text-xs text-muted-foreground">
+        <span key={h} className="mt-1 block text-[13px] leading-snug text-[var(--muted)]">
           {h}
-        </dd>
+        </span>
       ))}
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        onClick={startEdit}
-        className="absolute right-1.5 top-1.5 size-7 text-muted-foreground"
-        aria-label="Изменить остаток"
-      >
-        <Pencil className="size-3.5" />
-      </Button>
     </div>
   );
 }
 
 /**
  * Часы работы распознавания птиц: вне окна снимки не забираются с камеры
- * и не уходят в модель. Пресеты по солнцу или фикс. часам, либо своё время.
+ * и не уходят в модель. Пресеты по солнцу или фикс. часам, либо свое время.
  */
 function BirdAiScheduleSection() {
   const { data, error, mutate } = useSWR(
@@ -348,9 +334,9 @@ function BirdAiScheduleSection() {
 
   if (!data && !error) {
     return (
-      <div className="border-t border-border/50 pt-3">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin" />
+      <div className="mt-8">
+        <div className="flex items-center gap-2 text-sm text-[var(--muted)]">
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
           <span>Загрузка расписания…</span>
         </div>
       </div>
@@ -410,57 +396,53 @@ function BirdAiScheduleSection() {
     setCustomOpen(true);
   }
 
-  return (
-    <div className="border-t border-border/50 pt-3.5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="text-xs font-medium text-muted-foreground">
-            Часы работы
-          </h3>
-          {data.awakeNow ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
-              Сейчас активно
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-              <span className="size-1.5 rounded-full bg-muted-foreground/60" />
-              Вне окна
-            </span>
-          )}
-        </div>
+  const chipBase =
+    "inline-flex min-h-11 items-center text-[15px] disabled:cursor-not-allowed disabled:opacity-50";
+  const chipActive = "font-bold text-[var(--fg)] no-underline";
+  const chipIdle =
+    "text-[var(--link)] underline decoration-[color-mix(in_srgb,currentColor_32%,transparent)] underline-offset-[0.25em] hover:text-[var(--link-hover)]";
 
-        <div className="text-xs text-muted-foreground">
-          {data.today.start && data.today.end ? (
-            <span>
-              Сегодня:{" "}
-              <strong className="font-semibold text-foreground">
-                {data.today.start}–{data.today.end}
-              </strong>
-              {" · "}
-              {data.location.city}
-            </span>
-          ) : (
-            <strong className="font-semibold text-foreground">
-              Круглосуточно
-            </strong>
-          )}
-        </div>
+  return (
+    <div className="mt-8">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h3 className="text-base font-semibold">Часы работы</h3>
+        {data.awakeNow ? (
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ok)]">
+            <span aria-hidden className="size-2 rounded-full bg-[var(--ok)]" />
+            Сейчас активно
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--muted)]">
+            <span aria-hidden className="size-2 rounded-full bg-[var(--faint)]" />
+            Вне окна
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <p className="mb-2 text-[15px] text-[var(--muted)]">
+        {data.today.start && data.today.end ? (
+          <>
+            Сегодня:{" "}
+            <strong className="font-semibold text-[var(--fg)]">
+              {data.today.start}–{data.today.end}
+            </strong>
+            {" · "}
+            {data.location.city}
+          </>
+        ) : (
+          <strong className="font-semibold text-[var(--fg)]">Круглосуточно</strong>
+        )}
+      </p>
+
+      <div className="flex flex-wrap gap-x-[18px] gap-y-0">
         {SCHEDULE_PRESETS.map((p) => {
           const isActive = currentPresetId === p.id && !customOpen;
           return (
-            <Button
+            <button
               key={p.id}
               type="button"
-              size="sm"
-              variant={isActive ? "secondary" : "outline"}
-              className={cn(
-                "h-7 text-xs",
-                isActive && "border-primary/40 bg-accent font-medium shadow-xs",
-              )}
+              className={cn(chipBase, isActive ? chipActive : chipIdle)}
+              aria-pressed={isActive}
               disabled={saving}
               onClick={() => {
                 setCustomOpen(false);
@@ -468,72 +450,67 @@ function BirdAiScheduleSection() {
               }}
             >
               {p.title}
-            </Button>
+            </button>
           );
         })}
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant={isCustomFixed || customOpen ? "secondary" : "outline"}
           className={cn(
-            "h-7 text-xs",
-            (isCustomFixed || customOpen) &&
-              "border-primary/40 bg-accent font-medium shadow-xs",
+            chipBase,
+            isCustomFixed || customOpen ? chipActive : chipIdle,
           )}
+          aria-pressed={isCustomFixed || customOpen}
           disabled={saving}
           onClick={startCustomEdit}
         >
           {isCustomFixed && !customOpen && data.schedule.mode === "fixed"
-            ? `Своё: ${data.schedule.start}–${data.schedule.end}`
-            : "Своё время"}
-        </Button>
+            ? `Свое: ${data.schedule.start}–${data.schedule.end}`
+            : "Свое время"}
+        </button>
       </div>
 
       {customOpen && (
         <form
           onSubmit={handleCustomSubmit}
-          className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-2 text-xs"
+          className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-[var(--surface)] p-3 text-sm"
         >
-          <span className="text-muted-foreground">С</span>
-          <Input
-            type="time"
-            value={customStart}
-            onChange={(e) => setCustomStart(e.target.value)}
-            disabled={saving}
-            className="h-7 w-24 text-xs tabular-nums"
-            required
-          />
-          <span className="text-muted-foreground">до</span>
-          <Input
-            type="time"
-            value={customEnd}
-            onChange={(e) => setCustomEnd(e.target.value)}
-            disabled={saving}
-            className="h-7 w-24 text-xs tabular-nums"
-            required
-          />
-          <Button
-            type="submit"
-            size="sm"
-            className="h-7 text-xs"
-            disabled={saving}
-          >
+          <label className="flex items-center gap-2 text-[var(--muted)]">
+            С
+            <Input
+              type="time"
+              value={customStart}
+              onChange={(e) => setCustomStart(e.target.value)}
+              disabled={saving}
+              className="w-28 tabular-nums"
+              required
+            />
+          </label>
+          <label className="flex items-center gap-2 text-[var(--muted)]">
+            до
+            <Input
+              type="time"
+              value={customEnd}
+              onChange={(e) => setCustomEnd(e.target.value)}
+              disabled={saving}
+              className="w-28 tabular-nums"
+              required
+            />
+          </label>
+          <Button type="submit" variant="outline" size="sm" disabled={saving}>
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : "Сохранить"}
           </Button>
-          <Button
+          <button
             type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 text-xs"
+            className="link-action text-sm"
             disabled={saving}
             onClick={() => setCustomOpen(false)}
           >
             Отмена
-          </Button>
+          </button>
         </form>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-[var(--muted)]">
         <span>
           Рассвет {data.today.sun.dawn}, восход {data.today.sun.sunrise}, закат{" "}
           {data.today.sun.sunset}, сумерки {data.today.sun.dusk}
@@ -543,7 +520,7 @@ function BirdAiScheduleSection() {
             type="button"
             disabled={saving}
             onClick={() => void save(null)}
-            className="underline-offset-2 hover:underline"
+            className="link-action text-sm"
           >
             По умолчанию
           </button>
@@ -552,4 +529,3 @@ function BirdAiScheduleSection() {
     </div>
   );
 }
-

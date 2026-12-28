@@ -6,7 +6,6 @@ import { useRouter, useParams } from 'next/navigation'
 import { RefreshCw, WifiOff } from 'lucide-react'
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { DeviceDetailView } from '@/components/dashboard/device-detail-view'
 import { useCommandPolling } from './use-command-polling'
 import type { Device, Telemetry } from '@/lib/types'
@@ -18,7 +17,7 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json())
 export function DeviceDetailPage() {
   const router = useRouter()
   const params = useParams<{ deviceId: string }>()
-  const deviceId = decodeURIComponent(params.deviceId)
+  const deviceId = decodeURIComponent(params?.deviceId ?? '')
   const key = deviceId ? `/api/devices/${encodeURIComponent(deviceId)}` : null
 
   const { refreshInterval, sendCommand } = useCommandPolling(key)
@@ -66,20 +65,21 @@ export function DeviceDetailPage() {
 
   return (
     <DashboardShell>
-      <main className="mx-auto max-w-3xl px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-[760px] px-5 pb-12 pt-2 sm:px-12 sm:pt-3">
         {error && (
-          <Card className="mb-6 border-destructive/20 bg-destructive/10">
-            <CardContent className="flex items-center gap-2 px-4 py-3 text-sm text-destructive">
-              <WifiOff className="size-4 shrink-0" />
-              Не удалось загрузить устройство. Проверьте подключение к серверу.
-            </CardContent>
-          </Card>
+          <div
+            role="alert"
+            className="mb-8 flex items-start gap-2.5 rounded-lg bg-[var(--surface)] px-4 py-3.5 text-base text-[var(--err)]"
+          >
+            <WifiOff className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+            Не удалось загрузить устройство. Проверьте подключение к серверу.
+          </div>
         )}
 
         {isLoading && !device ? (
           <div className="flex flex-col items-center justify-center gap-3 py-20">
-            <RefreshCw className="size-5 animate-spin text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">Загружаем…</span>
+            <RefreshCw className="size-5 animate-spin text-[var(--muted)]" aria-hidden />
+            <span className="text-[15px] text-[var(--muted)]">Загружаем…</span>
           </div>
         ) : device ? (
           <DeviceDetailView
@@ -90,17 +90,19 @@ export function DeviceDetailPage() {
           />
         ) : (
           !isLoading && (
-            <Card className="border-dashed bg-card/50 shadow-none">
-              <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-                <h3 className="font-semibold text-foreground">Устройство не найдено</h3>
-                <p className="text-sm text-muted-foreground">
-                  Возможно, его удалили.
-                </p>
-                <Button variant="outline" size="sm" onClick={() => router.push('/dashboard')}>
-                  К списку устройств
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="py-16 text-center">
+              <h1 className="text-xl font-bold tracking-[-0.012em]">Устройство не найдено</h1>
+              <p className="mt-2 text-base text-[var(--muted)]">
+                Возможно, его удалили.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => router.push('/dashboard')}
+              >
+                К списку устройств
+              </Button>
+            </div>
           )
         )}
       </main>
